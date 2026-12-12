@@ -1,0 +1,21 @@
+:root {
+  --bone: #f3ebdd;
+  --surface: #fbf6eb;
+  --ink: #16213f;
+  --muted: #5d6482;
+  --line: #d3c6ac;
+  --terracotta: #c4502d;
+  --cobalt: #1e3a8a;
+  --mustard: #d9a21b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bone);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+}

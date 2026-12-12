@@ -1,0 +1,34 @@
+# Moltol
+
+A farmer sends one photo and a quantity in a WhatsApp-style chat. Verified buyers and hub
+agents nearby bid live for 20 minutes. The farmer sees the top bid as a plain message and
+replies "Yes" to sell. Payment is released at the hub on weigh-in. Free for farmers.
+
+Built for the Farm to Fair Price challenge. This is a demo prototype: no real payments, no
+real phone numbers or people, and every rupee figure is demo data.
+
+## Structure
+
+- `src/engine`: bidding engine in plain TypeScript, no UI or network code
+- `src/channels/web`: the WhatsApp-style web chat, the public demo
+- `src/ui`, `src/i18n`, `src/data`: shared components, strings, sample data
+- `api`: serverless functions for the real WhatsApp adapter (added later)
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+Other scripts: `npm run build`, `npm test`, `npm run lint`, `npm run format`.
+
+## Deploy
+
+Import the repo in Vercel. The framework is detected as Vite; `vercel.json` sets the build
+and routing. No environment variables are needed for the web demo.
+
+## Environment variables
+
+Only the real WhatsApp adapter uses these. Set them in Vercel project settings; see
+`.env.example` for the names. Never commit values.
