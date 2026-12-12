@@ -1,36 +1,37 @@
-@import '@fontsource/fraunces/600.css';
-@import '@fontsource/fraunces/700.css';
-@import '@fontsource/mukta/400.css';
-@import '@fontsource/mukta/600.css';
-@import '@fontsource/mukta/700.css';
-@import '@fontsource/ibm-plex-mono/500.css';
-@import '@fontsource/ibm-plex-mono/600.css';
+@import '@fontsource/hind/400.css';
+@import '@fontsource/hind/500.css';
+@import '@fontsource/hind/600.css';
+@import '@fontsource/hind/700.css';
+@import '@fontsource/big-shoulders/700.css';
+@import '@fontsource/big-shoulders/800.css';
+@import '@fontsource/big-shoulders-stencil/700.css';
+@import '@fontsource/big-shoulders-stencil/800.css';
 
 :root {
-  /* palette */
-  --bone: #f3ebdd;
-  --surface: #fbf6eb;
-  --ink: #16213f;
-  --muted: #5d6482;
-  --line: #d3c6ac;
-  --terracotta: #c4502d;
-  --cobalt: #1e3a8a;
-  --mustard: #d9a21b;
-  /* terracotta darkened for text and button fills so they pass AA (5.0 on bone) */
-  --terracotta-deep: #ab4322;
+  /* the mandi sack: burlap, stencil ink, red-onion skin */
+  --ink: #1e1420;
+  --ground: #f4f2ec;
+  --card: #ffffff;
+  --sack: #c9a26b;
+  --sack-lt: #e4cda6;
+  --sack-deep: #8a6535;
+  --rule: #cdbfa6;
+  --onion: #7a2350;
+  --onion-tint: #f3dfe8;
+  --live: #17714a;
+  --amber: #e3a400;
+  --alert: #b3261e;
+  --muted: #5b5260;
 
-  /* type */
-  --font-display: 'Fraunces', 'Mukta', Georgia, serif;
-  --font-body: 'Mukta', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-body: 'Hind', system-ui, sans-serif;
+  --font-figure: 'Big Shoulders', 'Hind', sans-serif;
+  --font-stencil: 'Big Shoulders Stencil', 'Hind', sans-serif;
 
-  /* shape */
-  --border: 2px solid var(--ink);
-  --radius: 4px;
-  --shadow: 6px 6px 0 var(--ink);
-  --shadow-sm: 4px 4px 0 var(--ink);
+  --radius: 8px;
+  --radius-sm: 5px;
+  --lift: 0 1px 0 rgb(30 20 32 / 0.1), 0 8px 18px -8px rgb(30 20 32 / 0.35);
+  --lift-sm: 0 1px 0 rgb(30 20 32 / 0.12), 0 3px 8px -3px rgb(30 20 32 / 0.3);
 
-  /* spacing */
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -39,6 +40,11 @@
   --s-6: 32px;
   --s-7: 48px;
   --s-8: 72px;
+
+  /* woven burlap, drawn with two thin line layers */
+  --weave:
+    repeating-linear-gradient(0deg, rgb(30 20 32 / 0.06) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.14) 0 1px, transparent 1px 4px);
 }
 
 * {
@@ -51,55 +57,52 @@ html {
 
 body {
   margin: 0;
-  background: var(--bone);
+  background: var(--ground);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 1.0625rem;
-  /* Devanagari matras sit above and below the line, so body needs more room than Latin */
+  /* Devanagari matras need more leading than Latin */
   line-height: 1.65;
+  accent-color: var(--onion);
+}
+
+::selection {
+  background: var(--onion);
+  color: var(--card);
 }
 
 h1,
 h2,
 h3 {
   margin: 0;
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.3;
+  text-wrap: balance;
 }
-
 h1 {
-  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
 }
 h2 {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
 }
 h3 {
-  font-size: 1.25rem;
+  font-size: 1.125rem;
 }
-
 p {
   margin: 0;
 }
-
-/* Fraunces has no Devanagari; Mukta carries Hindi headings and needs more leading */
-:lang(hi) h1,
-:lang(hi) h2,
-:lang(hi) h3,
-h1:lang(hi),
-h2:lang(hi),
-h3:lang(hi) {
-  font-family: var(--font-body);
-  line-height: 1.5;
+:lang(hi) {
+  line-height: 1.7;
 }
 
 a {
-  color: var(--cobalt);
+  color: var(--onion);
   text-underline-offset: 3px;
 }
 
 :focus-visible {
-  outline: 3px solid var(--cobalt);
+  outline: 3px solid var(--onion);
   outline-offset: 3px;
 }
 
@@ -109,20 +112,12 @@ a {
   top: -100px;
   z-index: 10;
   padding: var(--s-2) var(--s-4);
+  border-radius: var(--radius-sm);
   background: var(--ink);
-  color: var(--surface);
+  color: var(--card);
 }
 .skip-link:focus {
   top: var(--s-4);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

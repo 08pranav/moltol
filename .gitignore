@@ -28,3 +28,9 @@ dist-ssr
 !.env.example
 .vercel
 coverage
+
+# local design notes
+PRODUCT.md
+DESIGN.md
+.impeccable
+.playwright-mcp
