@@ -1,7 +1,11 @@
 .sg-header {
   padding: var(--s-6) var(--s-5) var(--s-4);
-  border-bottom: var(--border);
-  background: var(--surface);
+  background-color: var(--sack);
+  background-image: var(--weave);
+  border-bottom: 1px solid var(--sack-deep);
+}
+.sg-header a {
+  color: var(--ink);
 }
 .sg-header ul {
   display: flex;
@@ -28,7 +32,7 @@
 .sg-section > h2 {
   margin-bottom: var(--s-5);
   padding-bottom: var(--s-2);
-  border-bottom: var(--border);
+  border-bottom: 3px solid var(--ink);
 }
 .sg-section h3 {
   margin: var(--s-5) 0 var(--s-3);
@@ -56,12 +60,28 @@
 }
 .sg-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--s-6);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--s-5);
 }
 .sg-note {
   color: var(--muted);
   font-size: 0.9375rem;
+}
+.sg-specimen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-4) var(--s-6);
+  margin-bottom: var(--s-3);
+}
+.sg-stencil {
+  font: 800 4rem/1 var(--font-stencil);
+  letter-spacing: 0.06em;
+}
+.sg-figure {
+  font: 700 4rem/1 var(--font-figure);
+  font-variant-numeric: tabular-nums;
+  color: var(--onion);
 }
 .sg-swatches {
   display: grid;
@@ -78,5 +98,6 @@
 }
 .sg-swatch {
   height: 56px;
-  border: var(--border);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
 }

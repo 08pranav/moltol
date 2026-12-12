@@ -1,17 +1,33 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Card, Chip, Divider, MonoNumber, PhoneFrame, Timer } from './ui'
+import { BidTag, Button, Card, Chip, Divider, MonoNumber, PhoneFrame, Timer } from './ui'
 import './Styleguide.css'
 
 const swatches = [
-  { name: 'bone', var: '--bone', use: 'Page background' },
-  { name: 'surface', var: '--surface', use: 'Cards, inputs' },
-  { name: 'ink', var: '--ink', use: 'Text, borders, shadows' },
+  { name: 'ground', var: '--ground', use: 'Work surfaces' },
+  { name: 'card', var: '--card', use: 'Cards, table, bubbles' },
+  { name: 'ink', var: '--ink', use: 'Text, stencil marks' },
   { name: 'muted', var: '--muted', use: 'Secondary text' },
-  { name: 'line', var: '--line', use: 'Quiet dividers (not for text)' },
-  { name: 'terracotta', var: '--terracotta', use: 'Timer bar, large fills' },
-  { name: 'terracotta-deep', var: '--terracotta-deep', use: 'Primary button, timer text' },
-  { name: 'cobalt', var: '--cobalt', use: 'Verified, links, focus' },
-  { name: 'mustard', var: '--mustard', use: 'Top bid fill (ink text only)' },
+  { name: 'sack', var: '--sack', use: 'Rail, chat wallpaper' },
+  { name: 'sack-lt', var: '--sack-lt', use: 'Tags, table header' },
+  { name: 'sack-deep', var: '--sack-deep', use: 'Rules and tag edges' },
+  { name: 'onion', var: '--onion', use: 'Primary action, top bid' },
+  { name: 'onion-tint', var: '--onion-tint', use: 'Farmer bubble, selection' },
+  { name: 'live', var: '--live', use: 'Confirm, verified' },
+  { name: 'amber', var: '--amber', use: 'Closing soon' },
+  { name: 'alert', var: '--alert', use: 'Last minute, struck bids' },
+]
+
+const sections = [
+  'colour',
+  'type',
+  'button',
+  'chip',
+  'card',
+  'timer',
+  'divider',
+  'phone',
+  'number',
+  'stamp',
 ]
 
 function Pair({ en, hi }: { en: ReactNode; hi: ReactNode }) {
@@ -35,6 +51,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 export default function Styleguide() {
   const [pressed, setPressed] = useState(false)
   const [clicks, setClicks] = useState(0)
+  const [stampKey, setStampKey] = useState(0)
 
   return (
     <>
@@ -45,21 +62,14 @@ export default function Styleguide() {
         <h1>Moltol style guide</h1>
         <nav aria-label="Sections">
           <ul>
-            {[
-              'colour',
-              'type',
-              'button',
-              'chip',
-              'card',
-              'timer',
-              'divider',
-              'phone',
-              'number',
-            ].map((s) => (
+            {sections.map((s) => (
               <li key={s}>
                 <a href={`#${s}`}>{s}</a>
               </li>
             ))}
+            <li>
+              <a href="/preview">Both screens</a>
+            </li>
           </ul>
         </nav>
       </header>
@@ -80,12 +90,20 @@ export default function Styleguide() {
             ))}
           </ul>
           <p className="sg-note">
-            terracotta-deep is terracotta darkened so text on it clears 4.5:1. Mustard never carries
-            light text.
+            Colour comes from the mandi sack: burlap, red-onion skin and stencil ink. Amber and
+            alert appear only when time is running out.
           </p>
         </Section>
 
         <Section id="type" title="Type">
+          <div className="sg-specimen">
+            <span className="sg-stencil">LOT 0417</span>
+            <span className="sg-figure">₹2,150</span>
+          </div>
+          <p className="sg-note">
+            Big Shoulders Stencil for lot marks. Big Shoulders for prices and clocks. Hind for
+            everything else, because its Latin and Devanagari are drawn together.
+          </p>
           <Pair
             en={
               <>
@@ -119,17 +137,17 @@ export default function Styleguide() {
           <Pair
             en={
               <div className="sg-row">
-                <Button variant="primary">Sell at this price</Button>
+                <Button variant="primary">Place bid</Button>
+                <Button variant="confirm">Yes, sell</Button>
                 <Button>See bids</Button>
-                <Button variant="verified">Verified buyer</Button>
                 <Button disabled>Window closed</Button>
               </div>
             }
             hi={
               <div className="sg-row">
-                <Button variant="primary">इस भाव पर बेचें</Button>
+                <Button variant="primary">बोली लगाएँ</Button>
+                <Button variant="confirm">हाँ, बेचें</Button>
                 <Button>बोलियाँ देखें</Button>
-                <Button variant="verified">सत्यापित खरीदार</Button>
                 <Button disabled>बोली बंद</Button>
               </div>
             }
@@ -151,7 +169,7 @@ export default function Styleguide() {
               Press me
             </Button>
             <span className="sg-note" role="status">
-              Pressed {clicks} times. Hover lifts the button, press sinks it into its shadow.
+              Pressed {clicks} times. Hover tints the button and press drops it flat.
             </span>
           </div>
         </Section>
@@ -160,39 +178,48 @@ export default function Styleguide() {
           <Pair
             en={
               <div className="sg-row">
-                <Chip>Hub: Lasalgaon</Chip>
+                <Chip>Hub: Nashik N-2</Chip>
                 <Chip tone="verified">Verified</Chip>
                 <Chip tone="top">Top bid</Chip>
                 <Chip tone="grade">Indicative grade B</Chip>
+                <Chip tone="closing">Closing soon</Chip>
               </div>
             }
             hi={
               <div className="sg-row">
-                <Chip>हब: लासलगाँव</Chip>
+                <Chip>हब: नासिक N-2</Chip>
                 <Chip tone="verified">सत्यापित</Chip>
                 <Chip tone="top">सबसे ऊँची बोली</Chip>
                 <Chip tone="grade">अनुमानित ग्रेड B</Chip>
+                <Chip tone="closing">जल्दी बंद होगा</Chip>
               </div>
             }
           />
         </Section>
 
-        <Section id="card" title="Card">
+        <Section id="card" title="Card and tag">
           <div className="sg-grid">
             <Card>
               <h3>Lot 20 quintal</h3>
               <p>Onion, red. Pickup within 48 hours.</p>
             </Card>
-            <Card tone="top">
-              <h3>Top bid</h3>
-              <p>
-                <MonoNumber value={2150} prefix="₹" suffix=" / quintal" demo />
-              </p>
+            <Card tone="sack">
+              <h3>Burlap panel</h3>
+              <p>For rails and wallpaper, never for long reading.</p>
             </Card>
             <Card flat>
               <h3>बोली की जानकारी</h3>
               <p lang="hi">खरीदार का नाम नहीं दिखता, केवल सत्यापन।</p>
             </Card>
+          </div>
+          <h3>Bid tag</h3>
+          <div className="sg-grid">
+            <BidTag lotId="LOT 0417" meta="Top bid · 10:14" top>
+              <MonoNumber value={2150} prefix="₹" large demo />
+            </BidTag>
+            <BidTag lotId="LOT 0420" meta="No bids yet">
+              <p className="sg-note">Waiting for the first buyer.</p>
+            </BidTag>
           </div>
         </Section>
 
@@ -208,28 +235,44 @@ export default function Styleguide() {
 
         <Section id="divider" title="Divider">
           <Divider />
-          <Divider soft />
+          <Divider rope />
           <Divider label="Today" />
           <Divider label="आज" />
         </Section>
 
         <Section id="phone" title="Phone frame">
           <div className="sg-row sg-row--top">
-            <PhoneFrame title="Moltol">
+            <PhoneFrame title="Moltol" subtitle="Buyers are bidding on your lot">
               <p>Hello. Send a photo of your lot and the quantity.</p>
             </PhoneFrame>
-            <PhoneFrame title="मोलतोल">
+            <PhoneFrame title="मोलतोल" subtitle="खरीदार बोली लगा रहे हैं">
               <p lang="hi">नमस्ते। अपने माल की फ़ोटो और मात्रा भेजिए।</p>
             </PhoneFrame>
           </div>
         </Section>
 
-        <Section id="number" title="Mono number">
+        <Section id="number" title="Figures">
           <div className="sg-row">
             <MonoNumber value={2150} prefix="₹" demo />
             <MonoNumber value={4300000} prefix="₹" large demo />
             <MonoNumber value={20} suffix=" quintal" />
             <MonoNumber value={1234567} prefix="₹" />
+          </div>
+        </Section>
+
+        <Section id="stamp" title="Stamp">
+          <p className="sg-note">
+            A new top bid presses onto the tag. The bid it replaces is struck through. Reduced
+            motion shows the result without the press.
+          </p>
+          <div className="sg-row">
+            <span className="struck">
+              <MonoNumber value={2100} prefix="₹" />
+            </span>
+            <span className="stamp" key={stampKey}>
+              <MonoNumber value={2150} prefix="₹" large />
+            </span>
+            <Button onClick={() => setStampKey((k) => k + 1)}>Replay stamp</Button>
           </div>
         </Section>
       </main>
