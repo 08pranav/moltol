@@ -9,15 +9,16 @@ type Props = {
   demo?: boolean
 }
 
+/** Tabular numerals for prices, quantities and bids. */
 export function MonoNumber({ value, prefix = '', suffix = '', large, demo }: Props) {
   return (
     <span>
-      <span className={`mono${large ? ' mono--lg' : ''}`}>
+      <span className={`fig${large ? ' fig--lg' : ''}`}>
         {prefix}
         {formatInr(value)}
         {suffix}
       </span>
-      {demo && <span className="mono__demo">demo data</span>}
+      {demo && <span className="fig__demo">demo data</span>}
     </span>
   )
 }

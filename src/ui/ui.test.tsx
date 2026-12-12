@@ -20,17 +20,24 @@ function ratio(a: string, b: string) {
 
 describe('contrast (WCAG AA, 4.5:1 for text)', () => {
   const pairs: [string, string][] = [
-    ['ink', 'bone'],
-    ['ink', 'surface'],
-    ['muted', 'bone'],
-    ['muted', 'surface'],
-    ['terracotta-deep', 'bone'],
-    ['terracotta-deep', 'surface'],
-    ['surface', 'terracotta-deep'],
-    ['surface', 'cobalt'],
-    ['cobalt', 'bone'],
-    ['cobalt', 'surface'],
-    ['ink', 'mustard'],
+    ['ink', 'ground'],
+    ['ink', 'card'],
+    ['ink', 'sack'],
+    ['ink', 'sack-lt'],
+    ['muted', 'ground'],
+    ['muted', 'card'],
+    ['muted', 'sack-lt'],
+    ['muted', 'onion-tint'],
+    ['card', 'onion'],
+    ['onion', 'ground'],
+    ['onion', 'sack-lt'],
+    ['onion', 'onion-tint'],
+    ['ink', 'onion-tint'],
+    ['card', 'live'],
+    ['live', 'card'],
+    ['alert', 'card'],
+    ['alert', 'onion-tint'],
+    ['ink', 'amber'],
   ]
   test.each(pairs)('%s on %s', (fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5)

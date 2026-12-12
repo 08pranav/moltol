@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 type Props = {
-  tone?: 'neutral' | 'verified' | 'top' | 'grade'
+  tone?: 'neutral' | 'verified' | 'top' | 'grade' | 'closing'
   children: ReactNode
 }
 

@@ -1,6 +1,6 @@
-type Props = { soft?: boolean; label?: string }
+type Props = { rope?: boolean; label?: string }
 
-export function Divider({ soft, label }: Props) {
+export function Divider({ rope, label }: Props) {
   if (label) {
     return (
       <div className="divider--label" role="separator" aria-label={label}>
@@ -8,5 +8,6 @@ export function Divider({ soft, label }: Props) {
       </div>
     )
   }
-  return <hr className={`divider${soft ? ' divider--soft' : ''}`} />
+  if (rope) return <div className="divider divider--rope" role="separator" />
+  return <hr className="divider" />
 }
