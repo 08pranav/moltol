@@ -1,4 +1,13 @@
+@import '@fontsource/fraunces/600.css';
+@import '@fontsource/fraunces/700.css';
+@import '@fontsource/mukta/400.css';
+@import '@fontsource/mukta/600.css';
+@import '@fontsource/mukta/700.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
 :root {
+  /* palette */
   --bone: #f3ebdd;
   --surface: #fbf6eb;
   --ink: #16213f;
@@ -7,15 +16,120 @@
   --terracotta: #c4502d;
   --cobalt: #1e3a8a;
   --mustard: #d9a21b;
+  /* terracotta darkened for text and button fills so they pass AA (5.0 on bone) */
+  --terracotta-deep: #ab4322;
+
+  /* type */
+  --font-display: 'Fraunces', 'Mukta', Georgia, serif;
+  --font-body: 'Mukta', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* shape */
+  --border: 2px solid var(--ink);
+  --radius: 4px;
+  --shadow: 6px 6px 0 var(--ink);
+  --shadow-sm: 4px 4px 0 var(--ink);
+
+  /* spacing */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 72px;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--bone);
   color: var(--ink);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  /* Devanagari matras sit above and below the line, so body needs more room than Latin */
+  line-height: 1.65;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+h2 {
+  font-size: 1.75rem;
+}
+h3 {
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0;
+}
+
+/* Fraunces has no Devanagari; Mukta carries Hindi headings and needs more leading */
+:lang(hi) h1,
+:lang(hi) h2,
+:lang(hi) h3,
+h1:lang(hi),
+h2:lang(hi),
+h3:lang(hi) {
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--cobalt);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--s-4);
+  top: -100px;
+  z-index: 10;
+  padding: var(--s-2) var(--s-4);
+  background: var(--ink);
+  color: var(--surface);
+}
+.skip-link:focus {
+  top: var(--s-4);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
