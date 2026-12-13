@@ -548,3 +548,40 @@
   border: 1px solid var(--rule);
   box-shadow: none;
 }
+
+.md-board {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  background: var(--mustard-tint);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.md-board__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.md-board__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-board__list li {
+  display: flex;
+  justify-content: space-between;
+}
+.md-board__list strong {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+}
+.md-verdict {
+  font-weight: 600;
+  color: #0e4d32;
+}
+.md-verdict--below {
+  color: var(--alert);
+}

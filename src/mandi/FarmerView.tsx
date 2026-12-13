@@ -1,7 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useMandi } from './MandiProvider'
 import { ago, rupees, sortedBids, topBid, wonBid } from './store'
-import { Empty, GradeChip, Stat, Tabs, TermsChip, Tracker, VsMandi } from './parts'
+import {
+  Empty,
+  GradeChip,
+  PriceBoard,
+  Stat,
+  Tabs,
+  TermsChip,
+  Tracker,
+  VsMandi,
+  priceVerdict,
+} from './parts'
 import { HUBS, MANDI_PRICE, SPOKES, isRisky, termsLabel, type Bid, type Lot } from './types'
 
 type Tab = 'lots' | 'bids'
@@ -145,6 +155,15 @@ function Bids({ lot }: { lot: Lot }) {
                     days after delivery and carry the risk of late or no payment.
                   </p>
                 )}
+                {(() => {
+                  const v = priceVerdict(lot.crop, b.price)
+                  return v ? (
+                    <p className={v.below ? 'md-verdict md-verdict--below' : 'md-verdict'}>
+                      {v.below ? 'Below mandi: ' : 'Fair price check: '}
+                      {v.text}
+                    </p>
+                  ) : null
+                })()}
                 <div className="md-confirm__actions">
                   <button type="button" className="md-btn md-btn--sm" onClick={() => accept(b)}>
                     Confirm sale
@@ -205,6 +224,7 @@ export function FarmerView() {
       />
       {tab === 'lots' ? (
         <>
+          <PriceBoard />
           {adding ? (
             <AddLot onDone={() => setAdding(false)} />
           ) : (

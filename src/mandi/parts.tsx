@@ -101,3 +101,33 @@ export function Tabs<T extends string>({
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="md-empty">{children}</p>
 }
+
+export function PriceBoard() {
+  return (
+    <section className="md-board" aria-label="Today's mandi prices">
+      <header className="md-board__head">
+        <h3>Today's mandi prices</h3>
+        <span className="md-meta">Lasalgaon · demo data</span>
+      </header>
+      <ul className="md-board__list">
+        {Object.entries(MANDI_PRICE).map(([crop, price]) => (
+          <li key={crop}>
+            <span>{crop}</span>
+            <strong>{rupees(price)}/q</strong>
+          </li>
+        ))}
+      </ul>
+      <p className="md-meta">Check every bid against this before you accept.</p>
+    </section>
+  )
+}
+
+/** Plain-words verdict of a price against the same-day mandi reference. */
+export function priceVerdict(crop: string, price: number): { below: boolean; text: string } | null {
+  const ref = MANDI_PRICE[crop]
+  if (!ref) return null
+  const diff = price - ref
+  if (diff >= 0)
+    return { below: false, text: `${rupees(diff)}/q above today's mandi price of ${rupees(ref)}.` }
+  return { below: true, text: `${rupees(-diff)}/q below today's mandi price of ${rupees(ref)}.` }
+}

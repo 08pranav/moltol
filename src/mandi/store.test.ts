@@ -100,3 +100,10 @@ test('terms read in plain words and anything past a week is flagged as credit', 
   ).toBe(false)
   expect(isRisky({ kind: 'days', n: 14 })).toBe(true)
 })
+
+test('the fair price check says above or below the same-day mandi price', async () => {
+  const { priceVerdict } = await import('./parts')
+  expect(priceVerdict('Red onion', 1980)).toMatchObject({ below: false })
+  expect(priceVerdict('Red onion', 1800)).toMatchObject({ below: true })
+  expect(priceVerdict('Mango', 100)).toBeNull()
+})
