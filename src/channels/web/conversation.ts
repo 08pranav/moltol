@@ -44,6 +44,10 @@ export interface Context {
   /** The lot as it stands now, once one is open */
   lot?: Lot | null
   hubName?: string
+  /** Bid window for a new lot. Defaults to the engine's 20 minutes. */
+  windowMs?: number
+  /** Stored id of the farmer's photo. Defaults to the preset photo of the crop. */
+  photoId?: string
 }
 
 export interface Step_ {
@@ -164,9 +168,10 @@ export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ 
           hubId: HUB_ID,
           crop,
           quantityQuintal: state.quantity as number,
-          photoId: `preset-${crop}`,
+          photoId: ctx.photoId ?? `preset-${crop}`,
           grade: PRESET_GRADE[crop],
           reservePrice: defaultReserve(crop),
+          windowMs: ctx.windowMs,
         })
         const opened = made.ok ? openLot(made.lot, ctx.now) : null
         if (!opened || !opened.ok) return stay([{ key: 'bot.error' }])
