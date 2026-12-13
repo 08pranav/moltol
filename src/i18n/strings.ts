@@ -47,6 +47,23 @@ const hi = {
   'bot.postedNext': 'सबसे ऊँची बोली मैं यहीं बताऊँगा।',
   'bot.alreadyPosted': 'आपका माल दर्ज है। बोली आने पर मैं बताऊँगा।',
   'bot.error': 'कुछ गड़बड़ हुई। फिर से कोशिश कीजिए।',
+  'bot.sold': 'पक्का! ₹{amount} प्रति क्विंटल पर बिका।\nहब: {hub}।\nहब पर तौल के बाद भुगतान जारी होगा।',
+  'bot.reserveNotMet': 'अभी की बोली आपकी न्यूनतम कीमत से कम है। थोड़ा रुकिए।',
+  'bot.noBidsYet': 'अभी कोई बोली नहीं आई।',
+  'bot.keepWaiting': 'ठीक है। नई बोली आए तो मैं बताऊँगा।',
+  'bot.expired': 'समय पूरा हुआ। इस बार माल नहीं बिका।',
+  'bot.noBidsClosed': 'समय पूरा हुआ। कोई बोली नहीं आई।',
+  'bot.closedAlready': 'यह माल बंद हो चुका है।',
+
+  'bid.title': 'सबसे ऊँची बोली',
+  'bid.none': 'अभी कोई बोली नहीं। खरीदार देख रहे हैं।',
+  'bid.perQuintal': 'प्रति क्विंटल',
+  'bid.belowReserve': 'यह आपकी न्यूनतम कीमत से कम है।',
+  'bid.verified': 'सत्यापित खरीदार',
+  'bid.deposit': 'जमा राशि सुरक्षित',
+  'bid.closed': 'बंद',
+  'bid.sold': 'बिक गया',
+  'bid.sr': 'सबसे ऊँची बोली ₹{amount} प्रति क्विंटल',
 } as const
 
 export type MessageKey = keyof typeof hi
@@ -96,6 +113,24 @@ const en: Record<MessageKey, string> = {
   'bot.postedNext': 'I will send the top bid here.',
   'bot.alreadyPosted': 'Your lot is posted. I will tell you when bids come in.',
   'bot.error': 'Something went wrong. Please try again.',
+  'bot.sold':
+    'Done! Sold at ₹{amount} per quintal.\nHub: {hub}.\nPayment is released at the hub after weigh-in.',
+  'bot.reserveNotMet': 'The current bid is below your minimum price. Please wait a little.',
+  'bot.noBidsYet': 'No bids yet.',
+  'bot.keepWaiting': 'OK. I will tell you if a new bid comes.',
+  'bot.expired': 'Time is up. The lot did not sell this time.',
+  'bot.noBidsClosed': 'Time is up. No bids came in.',
+  'bot.closedAlready': 'This lot is already closed.',
+
+  'bid.title': 'Top bid',
+  'bid.none': 'No bids yet. Buyers are looking.',
+  'bid.perQuintal': 'per quintal',
+  'bid.belowReserve': 'This is below your minimum price.',
+  'bid.verified': 'Verified buyer',
+  'bid.deposit': 'Deposit held',
+  'bid.closed': 'Closed',
+  'bid.sold': 'Sold',
+  'bid.sr': 'Top bid ₹{amount} per quintal',
 }
 
 export const strings: Record<Lang, Record<MessageKey, string>> = { hi, en }

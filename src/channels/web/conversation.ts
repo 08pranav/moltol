@@ -1,9 +1,9 @@
-import { createLot, openLot, type Crop, type Lot } from '../../engine'
+import { createLot, farmerAccept, openLot, type Crop, type Lot } from '../../engine'
 import type { MessageKey, Vars } from '../../i18n'
 import { HUB_ID, PRESET_GRADE, defaultReserve } from './intake'
 import { parseQuantity } from './quantity'
 
-export type Step = 'photo' | 'quantity' | 'confirm' | 'done'
+export type Step = 'photo' | 'quantity' | 'confirm' | 'bidding' | 'sold' | 'closed'
 
 export interface ConvState {
   step: Step
@@ -31,12 +31,17 @@ export type UserBody =
 export interface BotLine {
   key: MessageKey
   vars?: Vars
+  /** Render as the live top-bid card instead of text */
+  live?: boolean
 }
 
 export interface Context {
   /** Engine time in ms */
   now: number
   lotId: string
+  /** The lot as it stands now, once one is open */
+  lot?: Lot | null
+  hubName?: string
 }
 
 export interface Step_ {
@@ -45,6 +50,8 @@ export interface Step_ {
   bot: BotLine[]
   /** Set once, when the lot is created and opened */
   lot?: Lot
+  /** Set when the farmer's "yes" sold the lot */
+  update?: Lot
 }
 
 const YES = new Set([
@@ -162,11 +169,12 @@ export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ 
         const opened = made.ok ? openLot(made.lot, ctx.now) : null
         if (!opened || !opened.ok) return stay([{ key: 'bot.error' }])
         return {
-          state: { step: 'done', crop, quantity: state.quantity },
+          state: { step: 'bidding', crop, quantity: state.quantity },
           user,
           bot: [
             { key: 'bot.posted', vars: { minutes: Math.round(opened.lot.windowMs / 60_000) } },
             { key: 'bot.postedNext' },
+            { key: 'bid.title', live: true },
           ],
           lot: opened.lot,
         }
@@ -174,7 +182,33 @@ export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ 
       return stay([{ key: 'bot.confirmHint' }])
     }
 
-    case 'done':
-      return stay([{ key: 'bot.alreadyPosted' }])
+    case 'bidding': {
+      const choice = confirmChoice(event)
+      if (choice === 'wait') return stay([{ key: 'bot.keepWaiting' }])
+      if (choice !== 'yes') return stay([{ key: 'bot.alreadyPosted' }])
+      if (!ctx.lot) return stay([{ key: 'bot.noBidsYet' }])
+
+      const r = farmerAccept(ctx.lot, ctx.now)
+      if (r.ok && r.lot.sale) {
+        return {
+          state: { ...state, step: 'sold' },
+          user,
+          bot: [
+            {
+              key: 'bot.sold',
+              vars: { amount: r.lot.sale.amount.toLocaleString('en-IN'), hub: ctx.hubName ?? '' },
+            },
+          ],
+          update: r.lot,
+        }
+      }
+      if (!r.ok && r.reason === 'reserve-not-met') return stay([{ key: 'bot.reserveNotMet' }])
+      if (!r.ok && r.reason === 'no-bids') return stay([{ key: 'bot.noBidsYet' }])
+      return { state: { ...state, step: 'closed' }, user, bot: [{ key: 'bot.closedAlready' }] }
+    }
+
+    case 'sold':
+    case 'closed':
+      return stay([{ key: state.step === 'sold' ? 'bot.alreadyPosted' : 'bot.closedAlready' }])
   }
 }

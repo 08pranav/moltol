@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { placeBid, type Lot } from '../../engine'
 import { handle, intro, START, type ConvState, type Context, type UserEvent } from './conversation'
 
 const ctx: Context = { now: 1_000_000, lotId: 'lot-1' }
@@ -24,7 +25,7 @@ describe('intake flow', () => {
       { type: 'text', text: '20 quintal' },
       { type: 'quick', id: 'yes' },
     ])
-    expect(state.step).toBe('done')
+    expect(state.step).toBe('bidding')
     expect(last.lot).toMatchObject({
       id: 'lot-1',
       crop: 'onion',
@@ -34,7 +35,8 @@ describe('intake flow', () => {
       opensAt: 1_000_000,
     })
     expect(last.lot?.grade).toEqual({ label: 'B+', indicative: true })
-    expect(last.bot.map((l) => l.key)).toEqual(['bot.posted', 'bot.postedNext'])
+    expect(last.bot.map((l) => l.key)).toEqual(['bot.posted', 'bot.postedNext', 'bid.title'])
+    expect(last.bot[2].live).toBe(true)
     expect(last.bot[0].vars).toEqual({ minutes: 20 })
   })
 
@@ -62,7 +64,7 @@ describe('intake flow', () => {
         { type: 'text', text: '20' },
         { type: 'text', text: word },
       ])
-      expect(state.step, word).toBe('done')
+      expect(state.step, word).toBe('bidding')
     }
   })
 
@@ -84,7 +86,7 @@ describe('intake flow', () => {
       { type: 'text', text: '35' },
       { type: 'quick', id: 'yes' },
     ])
-    expect(state.step).toBe('done')
+    expect(state.step).toBe('bidding')
     expect(last.lot?.quantityQuintal).toBe(35)
   })
 })
@@ -127,7 +129,7 @@ describe('mistakes stay on the same step', () => {
       { type: 'quick', id: 'yes' },
       { type: 'text', text: 'hello' },
     ])
-    expect(state.step).toBe('done')
+    expect(state.step).toBe('bidding')
     expect(last.lot).toBeUndefined()
     expect(last.bot[0].key).toBe('bot.alreadyPosted')
   })
@@ -143,5 +145,77 @@ describe('mistakes stay on the same step', () => {
       { kind: 'typed', text: '20' },
       { kind: 'quick', key: 'ui.yes' },
     ])
+  })
+})
+
+describe('bidding step', () => {
+  function openedLot() {
+    const { state, last } = run([
+      { type: 'photo', crop: 'onion' },
+      { type: 'text', text: '20' },
+      { type: 'quick', id: 'yes' },
+    ])
+    return { state, lot: last.lot as Lot }
+  }
+  const withBid = (lot: Lot, amount: number): Lot =>
+    (placeBid(lot, 'buyer-101', amount, lot.opensAt! + 1000) as { lot: Lot }).lot
+  const bidCtx = (lot: Lot): Context => ({
+    ...ctx,
+    now: lot.opensAt! + 5000,
+    lot,
+    hubName: 'Demo Hub N-2',
+  })
+
+  test('yes at or above the reserve sells and returns the closed lot', () => {
+    const { state, lot } = openedLot()
+    const s = handle(state, { type: 'quick', id: 'yes' }, bidCtx(withBid(lot, 2000)))
+    expect(s.state.step).toBe('sold')
+    expect(s.update).toMatchObject({ status: 'closed', outcome: 'sold' })
+    expect(s.bot[0]).toEqual({ key: 'bot.sold', vars: { amount: '2,000', hub: 'Demo Hub N-2' } })
+  })
+
+  test('typed yes works as well', () => {
+    const { state, lot } = openedLot()
+    const s = handle(state, { type: 'text', text: 'हाँ' }, bidCtx(withBid(lot, 2000)))
+    expect(s.state.step).toBe('sold')
+  })
+
+  test('yes under the reserve is explained and nothing is sold', () => {
+    const { state, lot } = openedLot()
+    const s = handle(state, { type: 'quick', id: 'yes' }, bidCtx(withBid(lot, 1500)))
+    expect(s.state.step).toBe('bidding')
+    expect(s.update).toBeUndefined()
+    expect(s.bot[0].key).toBe('bot.reserveNotMet')
+  })
+
+  test('yes with no bids says so', () => {
+    const { state, lot } = openedLot()
+    const s = handle(state, { type: 'quick', id: 'yes' }, bidCtx(lot))
+    expect(s.bot[0].key).toBe('bot.noBidsYet')
+    expect(s.state.step).toBe('bidding')
+  })
+
+  test('wait keeps the lot open', () => {
+    const { state, lot } = openedLot()
+    const s = handle(state, { type: 'quick', id: 'wait' }, bidCtx(withBid(lot, 2000)))
+    expect(s.state.step).toBe('bidding')
+    expect(s.bot[0].key).toBe('bot.keepWaiting')
+    expect(s.update).toBeUndefined()
+  })
+
+  test('yes after the window closed moves the chat to closed', () => {
+    const { state, lot } = openedLot()
+    const late: Context = { ...bidCtx(withBid(lot, 2000)), now: lot.closesAt! + 1 }
+    const s = handle(state, { type: 'quick', id: 'yes' }, late)
+    expect(s.state.step).toBe('closed')
+    expect(s.bot[0].key).toBe('bot.closedAlready')
+  })
+
+  test('once sold, a second yes does not sell again', () => {
+    const { state, lot } = openedLot()
+    const sold = handle(state, { type: 'quick', id: 'yes' }, bidCtx(withBid(lot, 2000)))
+    const again = handle(sold.state, { type: 'quick', id: 'yes' }, bidCtx(sold.update!))
+    expect(again.update).toBeUndefined()
+    expect(again.state.step).toBe('sold')
   })
 })
