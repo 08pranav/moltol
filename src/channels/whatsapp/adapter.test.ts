@@ -7,7 +7,7 @@ import { WhatsAppBot } from './flow'
 import { GraphClient } from './graph'
 import { parseInbound } from './inbound'
 import { maskPhone } from './mask'
-import { MemoryStore, UpstashStore } from './store'
+import { MemoryStore, RedisStore, UpstashStore } from './store'
 import { handleMessages, handleVerify } from './webhook'
 
 const SECRET = 'app-secret-for-tests'
@@ -392,5 +392,63 @@ describe('lock ownership', () => {
     expect(seen[0][0]).toBe('EVAL')
     expect(String(seen[0][1])).toContain("redis.call('GET',KEYS[1])==ARGV[1]")
     expect(seen[0].slice(2)).toEqual([1, 'lock:a', '"tok"'])
+  })
+})
+
+describe('redis store', () => {
+  function fake() {
+    const data = new Map<string, string>()
+    const calls: string[] = []
+    const client = {
+      isOpen: false,
+      async connect() {
+        client.isOpen = true
+        calls.push('connect')
+      },
+      async get(k: string) {
+        return data.get(k) ?? null
+      },
+      async set(k: string, v: string, o?: { EX?: number; NX?: boolean }) {
+        if (o?.NX && data.has(k)) return null
+        data.set(k, v)
+        calls.push(`set ${k}${o?.EX ? ` EX${o.EX}` : ''}${o?.NX ? ' NX' : ''}`)
+        return 'OK'
+      },
+      async incr(k: string) {
+        const n = Number(data.get(k) ?? 0) + 1
+        data.set(k, String(n))
+        return n
+      },
+      async del(k: string) {
+        return data.delete(k) ? 1 : 0
+      },
+      async eval(_s: string, o: { keys: string[]; arguments: string[] }) {
+        if (data.get(o.keys[0]) === o.arguments[0]) {
+          data.delete(o.keys[0])
+          return 1
+        }
+        return 0
+      },
+    }
+    return { client, calls }
+  }
+  test('connects once on first use, round-trips JSON and counts', async () => {
+    const { client, calls } = fake()
+    const s = new RedisStore(client)
+    await s.set('a', { x: 1 }, 60)
+    expect(await s.get('a')).toEqual({ x: 1 })
+    expect(await s.get('nope')).toBeNull()
+    expect(await s.incr('n')).toBe(1)
+    expect(await s.incr('n')).toBe(2)
+    expect(calls.filter((c) => c === 'connect')).toHaveLength(1)
+    expect(calls).toContain('set a EX60')
+  })
+  test('locks: set-if-absent, and release only with the matching token', async () => {
+    const s = new RedisStore(fake().client)
+    expect(await s.setNx('lock:a', 'tok1', 30)).toBe(true)
+    expect(await s.setNx('lock:a', 'tok2', 30)).toBe(false)
+    expect(await s.delIfEquals('lock:a', 'tok2')).toBe(false)
+    expect(await s.delIfEquals('lock:a', 'tok1')).toBe(true)
+    expect(await s.setNx('lock:a', 'tok3', 30)).toBe(true)
   })
 })

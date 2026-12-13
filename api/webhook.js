@@ -1090,6 +1090,9 @@ var GraphClient = class {
   }
 };
 
+// server/webhook.ts
+import { createClient } from "redis";
+
 // src/channels/whatsapp/store.ts
 var MemoryStore = class {
   data = /* @__PURE__ */ new Map();
@@ -1159,6 +1162,37 @@ var UpstashStore = class {
   async delIfEquals(key, value) {
     const script = "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0";
     return Number(await this.run(["EVAL", script, 1, key, JSON.stringify(value)])) === 1;
+  }
+};
+var RedisStore = class {
+  client;
+  constructor(client) {
+    this.client = client;
+  }
+  async ready() {
+    if (!this.client.isOpen) await this.client.connect();
+    return this.client;
+  }
+  async get(key) {
+    const v = await (await this.ready()).get(key);
+    return v === null ? null : JSON.parse(v);
+  }
+  async set(key, value, ttlSeconds) {
+    await (await this.ready()).set(key, JSON.stringify(value), ttlSeconds ? { EX: ttlSeconds } : void 0);
+  }
+  async incr(key) {
+    return Number(await (await this.ready()).incr(key));
+  }
+  async setNx(key, value, ttlSeconds) {
+    return await (await this.ready()).set(key, JSON.stringify(value), { NX: true, EX: ttlSeconds }) === "OK";
+  }
+  async del(key) {
+    await (await this.ready()).del(key);
+  }
+  async delIfEquals(key, value) {
+    const script = "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0";
+    const r = await (await this.ready()).eval(script, { keys: [key], arguments: [JSON.stringify(value)] });
+    return Number(r) === 1;
   }
 };
 
@@ -1242,8 +1276,13 @@ function makeStore() {
   const url = process.env.KV_REST_API_URL;
   const token = process.env.KV_REST_API_TOKEN;
   if (url && token) return new UpstashStore(url, token);
+  if (process.env.REDIS_URL) {
+    const client = createClient({ url: process.env.REDIS_URL });
+    client.on("error", (e) => log(`redis: ${e.message}`));
+    return new RedisStore(client);
+  }
   log(
-    "KV_REST_API_URL / KV_REST_API_TOKEN not set: using memory, which a serverless function forgets"
+    "No Redis configured (KV_REST_API_URL or REDIS_URL): using memory, which a serverless function forgets"
   );
   return new MemoryStore();
 }

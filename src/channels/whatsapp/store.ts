@@ -87,3 +87,58 @@ export class UpstashStore implements Store {
     return Number(await this.run(['EVAL', script, 1, key, JSON.stringify(value)])) === 1
   }
 }
+
+/** The few calls we use from a Redis client (node-redis fits this). */
+export interface RedisLike {
+  isOpen: boolean
+  connect(): Promise<unknown>
+  get(key: string): Promise<string | null>
+  set(key: string, value: string, options?: { EX?: number; NX?: boolean }): Promise<string | null>
+  incr(key: string): Promise<number>
+  del(key: string): Promise<number>
+  eval(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>
+}
+
+/** Redis over a normal connection string (the Vercel Redis integration sets REDIS_URL). */
+export class RedisStore implements Store {
+  private client: RedisLike
+  constructor(client: RedisLike) {
+    this.client = client
+  }
+
+  private async ready(): Promise<RedisLike> {
+    if (!this.client.isOpen) await this.client.connect()
+    return this.client
+  }
+
+  async get<T>(key: string): Promise<T | null> {
+    const v = await (await this.ready()).get(key)
+    return v === null ? null : (JSON.parse(v) as T)
+  }
+  async set(key: string, value: unknown, ttlSeconds?: number): Promise<void> {
+    await (
+      await this.ready()
+    ).set(key, JSON.stringify(value), ttlSeconds ? { EX: ttlSeconds } : undefined)
+  }
+  async incr(key: string): Promise<number> {
+    return Number(await (await this.ready()).incr(key))
+  }
+  async setNx(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+    return (
+      (await (await this.ready()).set(key, JSON.stringify(value), { NX: true, EX: ttlSeconds })) ===
+      'OK'
+    )
+  }
+  async del(key: string): Promise<void> {
+    await (await this.ready()).del(key)
+  }
+  async delIfEquals(key: string, value: unknown): Promise<boolean> {
+    // one atomic step on the server: only the holder of the lock can release it
+    const script =
+      "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0"
+    const r = await (
+      await this.ready()
+    ).eval(script, { keys: [key], arguments: [JSON.stringify(value)] })
+    return Number(r) === 1
+  }
+}

@@ -2,7 +2,14 @@ import { waitUntil } from '@vercel/functions'
 import { readConfig } from '../src/channels/whatsapp/config'
 import { WhatsAppBot } from '../src/channels/whatsapp/flow'
 import { GraphClient } from '../src/channels/whatsapp/graph'
-import { MemoryStore, UpstashStore, type Store } from '../src/channels/whatsapp/store'
+import { createClient } from 'redis'
+import {
+  MemoryStore,
+  RedisStore,
+  UpstashStore,
+  type RedisLike,
+  type Store,
+} from '../src/channels/whatsapp/store'
 import { handleMessages, handleVerify } from '../src/channels/whatsapp/webhook'
 
 // Entry for the Vercel function. `npm run build:api` bundles it into api/webhook.js.
@@ -14,8 +21,13 @@ function makeStore(): Store {
   const url = process.env.KV_REST_API_URL
   const token = process.env.KV_REST_API_TOKEN
   if (url && token) return new UpstashStore(url, token)
+  if (process.env.REDIS_URL) {
+    const client = createClient({ url: process.env.REDIS_URL })
+    client.on('error', (e: Error) => log(`redis: ${e.message}`))
+    return new RedisStore(client as unknown as RedisLike)
+  }
   log(
-    'KV_REST_API_URL / KV_REST_API_TOKEN not set: using memory, which a serverless function forgets',
+    'No Redis configured (KV_REST_API_URL or REDIS_URL): using memory, which a serverless function forgets',
   )
   return new MemoryStore()
 }
