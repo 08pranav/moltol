@@ -1,6 +1,6 @@
 /* WhatsApp look: its own greens, bubbles, tails, reply buttons and composer. */
 .phone--chat .phone__inner {
-  height: 690px;
+  height: 600px;
   background: #efeae2;
 }
 
@@ -694,4 +694,106 @@
 .wa__warn-actions {
   display: flex;
   gap: var(--s-2);
+}
+
+/* Lot card bubble with the photo on top */
+.wa__msg--card {
+  padding: 3px 3px 3px;
+  max-width: 78%;
+}
+.wa__lotphoto {
+  overflow: hidden;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  line-height: 0;
+}
+.wa__lotphoto svg {
+  width: 100%;
+  height: auto;
+}
+.wa__msg--card .wa__text {
+  padding: 2px 6px 0;
+}
+
+/* Bottom sheet for the payment term, like a WhatsApp list message */
+.wa__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(11 20 26 / 0.45);
+  border-radius: inherit;
+}
+.wa__sheet {
+  width: 100%;
+  padding: 14px 14px 18px;
+  border-radius: 16px 16px 0 0;
+  background: #fff;
+  box-shadow: 0 -2px 10px rgb(11 20 26 / 0.2);
+}
+.wa__sheet h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.wa__sheet ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wa__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 1px solid #e9edef;
+  background: transparent;
+  color: var(--wa-text);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+.wa__option:hover {
+  background: #f5f6f6;
+}
+.wa__option em {
+  padding: 1px 8px;
+  border: 1px solid #b3261e;
+  border-radius: 4px;
+  background: #f9dcd8;
+  color: #7a1b15;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+}
+.wa__option.is-credit {
+  color: #7a1b15;
+}
+.wa__cancel {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--wa-link);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.wa .wa__option:focus-visible,
+.wa .wa__cancel:focus-visible {
+  outline: 3px solid var(--wa-head);
+  outline-offset: -3px;
+}
+.phone--chat .phone__inner {
+  position: relative;
 }

@@ -23,7 +23,7 @@ async function runToEnd(user: ReturnType<typeof userEvent.setup>) {
 
 describe('demo panel', () => {
   test('is hidden until D is pressed, and D hides it again', async () => {
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     expect(screen.queryByRole('complementary', { name: 'Demo controls' })).toBeNull()
     await openPanel()
     fireEvent.keyDown(window, { key: 'D' })
@@ -32,14 +32,14 @@ describe('demo panel', () => {
 
   test('D typed into the chat box does not open the panel', async () => {
     const user = userEvent.setup()
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     await user.type(await screen.findByLabelText('संदेश लिखें'), 'dd')
     expect(screen.queryByRole('complementary', { name: 'Demo controls' })).toBeNull()
   })
 
   test('Hide for recording closes it', async () => {
     const user = userEvent.setup()
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     await openPanel()
     await user.click(screen.getByRole('button', { name: 'Hide for recording' }))
     expect(screen.queryByRole('complementary', { name: 'Demo controls' })).toBeNull()
@@ -47,7 +47,7 @@ describe('demo panel', () => {
 
   test('the language buttons switch the chat', async () => {
     const user = userEvent.setup()
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     await openPanel()
     await user.click(screen.getByRole('button', { name: 'English', pressed: false }))
     expect(await screen.findByLabelText('Type a message')).toBeTruthy()
@@ -57,7 +57,7 @@ describe('demo panel', () => {
 describe('scripted demo', () => {
   test('pressing Run twice gives the identical sequence and bids', async () => {
     const user = userEvent.setup()
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     await openPanel()
 
     await runToEnd(user)
@@ -74,7 +74,7 @@ describe('scripted demo', () => {
 
   test('the story ends with a confirmation card and a sold dashboard', async () => {
     const user = userEvent.setup()
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     await openPanel()
     await runToEnd(user)
     const card = screen.getByTestId('sale-card')
@@ -90,7 +90,7 @@ describe('scripted demo', () => {
 describe('reset', () => {
   test('returns to a clean state without a reload, mid-run and after a run', async () => {
     const user = userEvent.setup()
-    render(<Preview {...FAST} />)
+    render(<Preview {...FAST} buyer="dashboard" />)
     await openPanel()
     await runToEnd(user)
 

@@ -17,6 +17,7 @@ function Loading() {
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   if (path === '/' || path === '/preview') return <Preview />
+  if (path === '/dashboard') return <Preview buyer="dashboard" />
   if (path === '/chat') {
     return (
       <Suspense fallback={<Loading />}>
