@@ -141,6 +141,15 @@ const hi = {
   'bids.none': 'अभी कोई बोली नहीं।',
   'card.terms': 'भुगतान',
   'ui.sellBid': '₹{amount} पर बेचें',
+  'settle.title': 'हब पर तौल और भुगतान',
+  'settle.weighed': 'तौल',
+  'settle.qty': '{qty} क्विंटल',
+  'settle.grade': 'हब का ग्रेड',
+  'settle.total': 'कुल रकम',
+  'settle.upiNow': 'UPI से किसान को दिया गया',
+  'settle.upiLater': 'UPI से {n} दिन में मिलेगा',
+  'settle.sim': 'डेमो: तौल और भुगतान दिखाने के लिए नकल है। असली पैसे नहीं चलते।',
+  'settle.buyer': 'हब पर {qty} क्विंटल तौला गया, ग्रेड {grade}। कुल ₹{total}। UPI से भुगतान कीजिए। (डेमो)',
 } as const
 
 export type MessageKey = keyof typeof hi
@@ -286,6 +295,16 @@ const en: Record<MessageKey, string> = {
   'bids.none': 'No bids yet.',
   'card.terms': 'Payment',
   'ui.sellBid': 'Sell at ₹{amount}',
+  'settle.title': 'Weigh-in and payment at the hub',
+  'settle.weighed': 'Weighed',
+  'settle.qty': '{qty} quintal',
+  'settle.grade': "Hub's grade",
+  'settle.total': 'Total',
+  'settle.upiNow': 'Paid to the farmer by UPI',
+  'settle.upiLater': 'UPI payment due in {n} days',
+  'settle.sim': 'Demo: the weigh-in and payment are simulated. No real money moves.',
+  'settle.buyer':
+    'The hub weighed {qty} quintal, grade {grade}. Total ₹{total}. Pay by UPI. (demo)',
 }
 
 const mr: Record<MessageKey, string> = {
@@ -428,6 +447,15 @@ const mr: Record<MessageKey, string> = {
   'bids.none': 'अजून कोणतीही बोली नाही.',
   'card.terms': 'पेमेंट',
   'ui.sellBid': '₹{amount} वर विका',
+  'settle.title': 'हबवर वजन आणि पेमेंट',
+  'settle.weighed': 'वजन',
+  'settle.qty': '{qty} क्विंटल',
+  'settle.grade': 'हबचा ग्रेड',
+  'settle.total': 'एकूण रक्कम',
+  'settle.upiNow': 'UPI ने शेतकऱ्याला दिले',
+  'settle.upiLater': 'UPI ने {n} दिवसांत मिळेल',
+  'settle.sim': 'डेमो: वजन आणि पेमेंट दाखवण्यासाठी नक्कल केले आहे. खरे पैसे हलत नाहीत.',
+  'settle.buyer': 'हबवर {qty} क्विंटल वजन झाले, ग्रेड {grade}. एकूण ₹{total}. UPI ने पेमेंट करा. (डेमो)',
 }
 
 export const strings: Record<Lang, Record<MessageKey, string>> = { mr, hi, en }

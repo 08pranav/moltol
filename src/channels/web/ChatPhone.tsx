@@ -12,6 +12,7 @@ import {
   DEMO_MANDI,
   farmerView,
   isCredit,
+  settlement,
   vsMandi,
   type Crop,
   type FarmerBid,
@@ -44,6 +45,8 @@ interface Message {
   bot?: BotLine
   user?: UserBody
   status?: TickStatus
+  /** The hub weigh-in and payment card */
+  settle?: boolean
 }
 
 interface Props {
@@ -119,6 +122,30 @@ function SaleCard({ lang, lot }: { lang: Lang; lot: Lot | null }) {
       {lot.sale.terms.kind === 'weighin' && (
         <p className="wa__card-pay">{t(lang, 'card.payment')}</p>
       )}
+    </div>
+  )
+}
+
+function SettleCard({ lang, lot }: { lang: Lang; lot: Lot | null }) {
+  const s = lot ? settlement(lot) : null
+  if (!s) return null
+  return (
+    <div className="wa__card" data-testid="settle-card">
+      <strong className="wa__card-title">{t(lang, 'settle.title')}</strong>
+      <dl>
+        <dt>{t(lang, 'settle.weighed')}</dt>
+        <dd>{t(lang, 'settle.qty', { qty: s.weighedQuintal })}</dd>
+        <dt>{t(lang, 'settle.grade')}</dt>
+        <dd>{s.grade}</dd>
+        <dt>{t(lang, 'settle.total')}</dt>
+        <dd className="wa__card-num">₹{formatInr(s.total)}</dd>
+      </dl>
+      <p className="wa__card-pay">
+        {s.paidAtWeighIn
+          ? `✓ ${t(lang, 'settle.upiNow')}`
+          : t(lang, 'settle.upiLater', { n: s.dueInDays })}
+      </p>
+      <p className="wa__card-demo">{t(lang, 'settle.sim')}</p>
     </div>
   )
 }
@@ -340,6 +367,19 @@ export function ChatPhone({
 
   const showReplies = !busy && !typing
 
+  // sold: the hub weighs the lot and the buyer pays, a little after the sale card
+  const soldId = lot?.outcome === 'sold' ? lot.id : null
+  const settledFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!soldId || settledFor.current === soldId) return
+    settledFor.current = soldId
+    const timer = window.setTimeout(
+      () => push({ from: 'bot', at: clock(), settle: true }),
+      4000 * pace,
+    )
+    timers.current.push(timer)
+  }, [soldId, push, clock, pace])
+
   // the window ended with nobody saying yes: tell the farmer
   const closedOutcome = lot?.status === 'closed' ? lot.outcome : null
   useEffect(() => {
@@ -473,6 +513,7 @@ export function ChatPhone({
                 />
               )}
               {m.bot?.card && <SaleCard lang={lang} lot={lot} />}
+              {m.settle && <SettleCard lang={lang} lot={lot} />}
               {m.user?.kind === 'typed' && <p className="wa__text">{m.user.text}</p>}
               {m.user?.kind === 'quick' && <p className="wa__text">{t(lang, m.user.key)}</p>}
               {m.user?.kind === 'accept' && (

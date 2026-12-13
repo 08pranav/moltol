@@ -105,7 +105,7 @@ export default function Preview({ pace, speed, tickMs, buyer = 'phone' }: Props)
         <h1>Moltol</h1>
         <p>{t(lang, 'brand.tag')}</p>
       </header>
-      <Flow lang={lang} active={active} builtUpTo={4} />
+      <Flow lang={lang} active={active} builtUpTo={6} />
       <section aria-label="Farmer chat" className="pv__phone">
         <h2 className="pv__cap">{t(lang, 'view.farmer')}</h2>
         <ChatPhone

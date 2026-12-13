@@ -4,6 +4,7 @@ import {
   DEMO_MANDI,
   TERM_OPTIONS,
   isCredit,
+  settlement,
   termKey,
   topBid,
   type Crop,
@@ -179,6 +180,24 @@ export function BuyerPhone({ lang, onLangChange, session, pace = 1, clock = Date
     } else {
       reply({ body: { key: 'wa.lotClosed' } }, 600)
     }
+  }, [lot, reply])
+
+  // the hub weighed the lot we won: the UPI request arrives
+  const settledFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!lot || lot.sale?.buyerId !== YOU.id || settledFor.current === lot.id) return
+    const s = settlement(lot)
+    if (!s) return
+    settledFor.current = lot.id
+    reply(
+      {
+        body: {
+          key: 'settle.buyer',
+          vars: { qty: s.weighedQuintal, grade: s.grade, total: formatInr(s.total) },
+        },
+      },
+      4000,
+    )
   }, [lot, reply])
 
   useEffect(() => {
