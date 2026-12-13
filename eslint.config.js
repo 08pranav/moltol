@@ -18,7 +18,7 @@ const noRuntime = [
 ]
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'api/webhook.js'] },
+  { ignores: ['dist', 'node_modules'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, prettier],
