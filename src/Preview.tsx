@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { BuyerPhone } from './channels/web/BuyerPhone'
 import { ChatPhone, type ChatControl } from './channels/web/ChatPhone'
 import { useDemoSession } from './channels/web/useSession'
 import { Dashboard } from './dashboard/Dashboard'
@@ -91,6 +92,9 @@ export default function Preview({ pace, speed, tickMs }: Props) {
           control={chat}
           pace={pace}
         />
+      </section>
+      <section aria-label="Buyer chat" className="pv__mid">
+        <BuyerPhone key={resetKey} lang={lang} onLangChange={setLang} session={session} />
       </section>
       <section aria-label="Buyer dashboard" className="pv__right">
         <header className="pv__title">

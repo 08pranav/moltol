@@ -109,6 +109,14 @@ const hi = {
   'bids.none': 'अभी कोई बोली नहीं।',
   'card.terms': 'भुगतान',
   'ui.sellBid': '₹{amount} पर बेचें',
+  'buyer.name': 'मोलतोल अलर्ट',
+  'buyer.mandi': 'आज का मंडी भाव ₹{amount} प्रति क्विंटल। (demo data)',
+  'buyer.payAsk': 'आप कब भुगतान करेंगे?',
+  'buyer.creditAsk': 'कितने दिन में भुगतान करेंगे? किसान को उधार का जोखिम दिखाया जाएगा।',
+  'buyer.youBid': 'बोली ₹{amount}, {terms}',
+  'buyer.lost': 'यह माल दूसरे खरीदार को बिका।',
+  'buyer.creditMore': 'उधार…',
+  'buyer.log': 'खरीदार की बातचीत',
 } as const
 
 export type MessageKey = keyof typeof hi
@@ -221,6 +229,14 @@ const en: Record<MessageKey, string> = {
   'bids.none': 'No bids yet.',
   'card.terms': 'Payment',
   'ui.sellBid': 'Sell at ₹{amount}',
+  'buyer.name': 'Moltol alerts',
+  'buyer.mandi': 'Mandi price today ₹{amount} per quintal. (demo data)',
+  'buyer.payAsk': 'When will you pay?',
+  'buyer.creditAsk': 'In how many days will you pay? The farmer sees a credit risk warning.',
+  'buyer.youBid': 'Bid ₹{amount}, {terms}',
+  'buyer.lost': 'This lot was sold to another buyer.',
+  'buyer.creditMore': 'Credit…',
+  'buyer.log': 'Buyer conversation',
 }
 
 export const strings: Record<Lang, Record<MessageKey, string>> = { hi, en }
