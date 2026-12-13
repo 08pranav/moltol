@@ -26,7 +26,7 @@
   "exclude": [
     "**/*.test.ts",
     "**/*.test.tsx",
-    "src/channels/web/*.tsx",
+    "src/channels/web/**/*.tsx",
     "src/channels/web/useSession.ts",
     "src/channels/web/session.ts"
   ]

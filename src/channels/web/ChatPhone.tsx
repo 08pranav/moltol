@@ -17,7 +17,7 @@ import {
   type FarmerBid,
   type Lot,
 } from '../../engine'
-import { t, termText, type Lang, type MessageKey, type Vars } from '../../i18n'
+import { nextLang, t, termText, type Lang, type MessageKey, type Vars } from '../../i18n'
 import { PhoneFrame } from '../../ui'
 import {
   START,
@@ -34,6 +34,7 @@ import { DemoSession } from './session'
 import { useEngineNow, useSessionLot } from './useSession'
 import { Ticks, type TickStatus } from './Ticks'
 import { formatInr } from '../../ui'
+import { ChatHeader, ChatIntro, Composer, ReplyIcon, StatusBar } from './wa/chrome'
 import './chat.css'
 
 interface Message {
@@ -70,8 +71,6 @@ export interface ChatControl {
 }
 
 let tokenSeq = 0
-
-const LANG_OTHER: Record<Lang, Lang> = { hi: 'en', en: 'hi' }
 
 function cropName(lang: Lang, crop: Crop) {
   return t(lang, `crop.${crop}` as MessageKey)
@@ -435,25 +434,16 @@ export function ChatPhone({
   return (
     <PhoneFrame bare className="phone--chat">
       <div className="wa" lang={lang} ref={screen}>
-        <header className="wa__head">
-          <span className="wa__avatar" aria-hidden="true">
-            M
-          </span>
-          <div className="wa__who">
-            <strong>{t(lang, 'chat.name')}</strong>
-            <span className="wa__status" aria-live="off">
-              {status}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="wa__lang"
-            onClick={() => onLangChange(LANG_OTHER[lang])}
-            aria-label={t(lang, 'ui.switchLangLabel')}
-          >
-            <span lang={LANG_OTHER[lang]}>{t(lang, 'ui.switchLang')}</span>
-          </button>
-        </header>
+        <StatusBar time={clockTime(clock())} />
+        <ChatHeader
+          name={t(lang, 'chat.name')}
+          status={status}
+          verifiedLabel={t(lang, 'chat.verified')}
+          langLabel={t(lang, 'ui.switchLangLabel')}
+          langName={t(lang, 'ui.switchLang')}
+          langCode={nextLang(lang)}
+          onLang={() => onLangChange(nextLang(lang))}
+        />
 
         <div
           className="wa__log"
@@ -464,11 +454,12 @@ export function ChatPhone({
           aria-label={t(lang, 'chat.log')}
           tabIndex={0}
         >
-          <div className="wa__day">
-            <span>{t(lang, 'chat.today')}</span>
-          </div>
-          {messages.map((m) => (
-            <div key={m.id} className={`wa__msg wa__msg--${m.from}`}>
+          <ChatIntro today={t(lang, 'chat.today')} notice={t(lang, 'chat.notice')} />
+          {messages.map((m, i) => (
+            <div
+              key={m.id}
+              className={`wa__msg wa__msg--${m.from}${i === 0 || messages[i - 1].from !== m.from ? ' wa__msg--first' : ''}`}
+            >
               {m.bot && !m.bot.live && !m.bot.card && (
                 <p className="wa__text">{botText(lang, m.bot)}</p>
               )}
@@ -510,6 +501,27 @@ export function ChatPhone({
               <span className="wa-sr">{t(lang, 'chat.typing')}</span>
             </div>
           )}
+          {showReplies && (conv.step === 'confirm' || conv.step === 'bidding') && (
+            <div className="wa__actions" role="group" aria-label={t(lang, 'ui.quickReplies')}>
+              <button
+                type="button"
+                className="wa__reply"
+                data-autofocus
+                onClick={() => act({ type: 'quick', id: 'yes' })}
+              >
+                <ReplyIcon />
+                {t(lang, 'ui.yes')}
+              </button>
+              <button
+                type="button"
+                className="wa__reply"
+                onClick={() => act({ type: 'quick', id: 'wait' })}
+              >
+                <ReplyIcon />
+                {t(lang, 'ui.wait')}
+              </button>
+            </div>
+          )}
         </div>
 
         {showReplies && conv.step === 'photo' && (
@@ -531,49 +543,16 @@ export function ChatPhone({
             ))}
           </div>
         )}
-        {showReplies && (conv.step === 'confirm' || conv.step === 'bidding') && (
-          <div className="wa__replies" role="group" aria-label={t(lang, 'ui.quickReplies')}>
-            <button
-              type="button"
-              className="wa__reply"
-              data-autofocus
-              onClick={() => act({ type: 'quick', id: 'yes' })}
-            >
-              {t(lang, 'ui.yes')}
-            </button>
-            <button
-              type="button"
-              className="wa__reply"
-              onClick={() => act({ type: 'quick', id: 'wait' })}
-            >
-              {t(lang, 'ui.wait')}
-            </button>
-          </div>
-        )}
-
-        <form className="wa__composer" onSubmit={submit}>
-          <input
-            ref={input}
-            className="wa__input"
-            type="text"
-            lang={lang}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder={t(lang, 'ui.placeholder')}
-            aria-label={t(lang, 'ui.placeholder')}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            className="wa__send"
-            aria-label={t(lang, 'ui.send')}
-            disabled={busy}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M3 20.5 21 12 3 3.5v6.6l11 1.9-11 1.9z" fill="currentColor" />
-            </svg>
-          </button>
-        </form>
+        <Composer
+          draft={draft}
+          onDraft={setDraft}
+          onSubmit={submit}
+          busy={busy}
+          placeholder={t(lang, 'ui.placeholder')}
+          sendLabel={t(lang, 'ui.send')}
+          lang={lang}
+          inputRef={input}
+        />
       </div>
     </PhoneFrame>
   )

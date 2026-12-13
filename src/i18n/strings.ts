@@ -8,6 +8,8 @@ const hi = {
   'chat.typing': 'लिख रहा है…',
   'chat.today': 'आज',
   'chat.log': 'बातचीत',
+  'chat.notice': 'यह डेमो बिज़नेस चैट है। सभी कीमतें और लोग डेमो डेटा हैं।',
+  'chat.verified': 'सत्यापित बिज़नेस अकाउंट',
 
   'ui.switchLang': 'English',
   'ui.switchLangLabel': 'भाषा बदलें: English',
@@ -119,6 +121,8 @@ const en: Record<MessageKey, string> = {
   'chat.typing': 'typing…',
   'chat.today': 'Today',
   'chat.log': 'Conversation',
+  'chat.notice': 'This is a demo business chat. All prices and people are demo data.',
+  'chat.verified': 'Verified business account',
 
   'ui.switchLang': 'हिंदी',
   'ui.switchLangLabel': 'Change language: हिंदी',
@@ -224,6 +228,8 @@ const en: Record<MessageKey, string> = {
 }
 
 export const strings: Record<Lang, Record<MessageKey, string>> = { hi, en }
+
+export const nextLang = (lang: Lang): Lang => LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]
 
 export type Vars = Record<string, string | number>
 
