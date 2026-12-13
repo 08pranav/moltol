@@ -82,6 +82,7 @@ const hi = {
   'wa.won':
     'आप जीते! {crop}, {qty} क्विंटल, ₹{amount} प्रति क्विंटल।\nहब: {hub}।\nहब पर तौल के बाद भुगतान जारी होगा।',
   'wa.lotClosed': 'यह माल बंद हो गया।',
+  'wa.badAmount': 'बोली सही नहीं है। ₹{max} तक की बोली लगाइए।',
   'bid.title': 'सबसे ऊँची बोली',
   'bid.none': 'अभी कोई बोली नहीं। खरीदार देख रहे हैं।',
   'bid.perQuintal': 'प्रति क्विंटल',
@@ -175,6 +176,7 @@ const en: Record<MessageKey, string> = {
   'wa.won':
     'You won! {crop}, {qty} quintal, ₹{amount} per quintal.\nHub: {hub}.\nPayment is released at the hub after weigh-in.',
   'wa.lotClosed': 'This lot is closed.',
+  'wa.badAmount': 'That bid is not valid. Bid up to ₹{max}.',
   'bid.title': 'Top bid',
   'bid.none': 'No bids yet. Buyers are looking.',
   'bid.perQuintal': 'per quintal',

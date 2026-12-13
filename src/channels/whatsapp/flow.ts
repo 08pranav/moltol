@@ -48,6 +48,12 @@ export interface Deps {
 
 const CROPS = new Set<string>(PHOTO_CHOICES)
 const SEEN_TTL = 7 * 24 * 3600
+/** A lock lives at most this long, so a crashed call cannot block a lot for good */
+const LOCK_TTL = 10
+const LOCK_TRIES = 100
+const LOCK_WAIT_MS = 25
+/** Typed bids above this many times the mandi price are refused */
+const MAX_BID_TIMES_MANDI = 3
 const inr = (n: number) => n.toLocaleString('en-IN')
 
 function cropName(lang: Lang, crop: Crop) {
@@ -125,6 +131,31 @@ export class WhatsAppBot {
     return (await this.d.store.get<string[]>('lots:open')) ?? []
   }
 
+  /**
+   * Runs one change to shared state at a time. Webhook calls can overlap, and two bids
+   * read-modify-writing the same lot would lose one of them.
+   */
+  private async locked<T>(name: string, work: () => Promise<T>): Promise<T> {
+    const key = `lock:${name}`
+    let tries = 0
+    while (!(await this.d.store.setNx(key, 1, LOCK_TTL))) {
+      if (++tries > LOCK_TRIES) throw new Error(`could not lock ${name}`)
+      await new Promise((r) => setTimeout(r, LOCK_WAIT_MS))
+    }
+    try {
+      return await work()
+    } finally {
+      await this.d.store.del(key)
+    }
+  }
+
+  private addOpen(id: string) {
+    return this.locked('open', async () => {
+      const list = await this.openList()
+      if (!list.includes(id)) await this.d.store.set('lots:open', [...list, id])
+    })
+  }
+
   // sending. A failed send is logged and never stops the rest of the flow.
 
   private async text(to: string, body: string) {
@@ -160,8 +191,7 @@ export class WhatsAppBot {
       return
     }
     // Meta retries failed deliveries, so the same message can arrive twice
-    if (await this.d.store.get<boolean>(`seen:${m.id}`)) return
-    await this.d.store.set(`seen:${m.id}`, true, SEEN_TTL)
+    if (!(await this.d.store.setNx(`seen:${m.id}`, true, SEEN_TTL))) return
 
     const now = this.d.now()
     await this.sweep(now)
@@ -183,7 +213,7 @@ export class WhatsAppBot {
       const join = upper.match(/^JOIN(?:\s+(\w+))?$/)
       if (join) return this.join(user, isNew, join[1]?.toLowerCase())
       if (upper === 'STOP') return this.stop(user)
-      const bid = upper.match(/^BID\s+(\d+)$/)
+      const bid = upper.match(/^BID\s+(\d{1,7})$/)
       if (bid) return this.buyerBid(user, this.latestLotFor(user), Number(bid[1]), now)
     }
 
@@ -267,7 +297,15 @@ export class WhatsAppBot {
     )
   }
 
-  private async farmerStep(user: User, event: UserEvent, now: number) {
+  private farmerStep(user: User, event: UserEvent, now: number) {
+    const id = user.lotId
+    // answering Yes changes the lot, so it waits its turn behind any bid being placed
+    return id
+      ? this.locked(`lot:${id}`, () => this.farmerStepInner(user, event, now))
+      : this.farmerStepInner(user, event, now)
+  }
+
+  private async farmerStepInner(user: User, event: UserEvent, now: number) {
     const rec = user.lotId ? await this.getLot(user.lotId) : null
     const lotId =
       user.conv.step === 'confirm' ? `wa-${await this.d.store.incr('lots:seq')}` : 'wa-pending'
@@ -290,7 +328,7 @@ export class WhatsAppBot {
       }
       user.lotId = step.lot.id
       await this.saveLot(step.lot.id, created)
-      await this.d.store.set('lots:open', [...(await this.openList()), step.lot.id])
+      await this.addOpen(step.lot.id)
       await this.say(user, step.bot, step.lot)
       await this.alertBuyers(created)
       return
@@ -339,6 +377,11 @@ export class WhatsAppBot {
   }
 
   private async buyerBid(user: User, lotId: string, amount: number | undefined, now: number) {
+    if (!lotId) return this.text(user.phone, t(user.lang, 'wa.noLot'))
+    return this.locked(`lot:${lotId}`, () => this.placeUnderLock(user, lotId, amount, now))
+  }
+
+  private async placeUnderLock(user: User, lotId: string, amount: number | undefined, now: number) {
     const rec = lotId ? await this.getLot(lotId) : null
     if (!rec) return this.text(user.phone, t(user.lang, 'wa.noLot'))
     if (rec.farmer === user.phone) return this.text(user.phone, t(user.lang, 'wa.ownLot'))
@@ -346,6 +389,10 @@ export class WhatsAppBot {
     if (lot.status !== 'open') {
       await this.saveLot(lotId, { ...rec, lot })
       return this.text(user.phone, t(user.lang, 'wa.lotClosed'))
+    }
+    const cap = MAX_BID_TIMES_MANDI * DEMO_MANDI.pricePerQuintal[lot.crop]
+    if (amount !== undefined && amount > cap) {
+      return this.text(user.phone, t(user.lang, 'wa.badAmount', { max: inr(cap) }))
     }
     const before = topBid(lot)
     const offer = amount ?? bidOffer(lot, DEMO_MANDI.pricePerQuintal[lot.crop])
@@ -418,11 +465,13 @@ export class WhatsAppBot {
     }
   }
 
-  private async removeOpen(id: string) {
-    await this.d.store.set(
-      'lots:open',
-      (await this.openList()).filter((x) => x !== id),
-    )
+  private removeOpen(id: string) {
+    return this.locked('open', async () => {
+      await this.d.store.set(
+        'lots:open',
+        (await this.openList()).filter((x) => x !== id),
+      )
+    })
   }
 
   /**
@@ -431,27 +480,27 @@ export class WhatsAppBot {
    */
   async sweep(now: number): Promise<void> {
     for (const id of await this.openList()) {
-      const rec = await this.getLot(id)
-      if (!rec) {
-        await this.removeOpen(id)
-        continue
-      }
-      const lot = tick(rec.lot, now)
-      if (lot.status !== 'closed') continue
-      const next = { ...rec, lot }
-      await this.saveLot(id, next)
-      await this.removeOpen(id)
-      const { user: farmer } = await this.user(rec.farmer)
-      farmer.conv = { ...farmer.conv, step: 'closed' }
-      await this.saveUser(farmer)
-      await this.text(
-        farmer.phone,
-        t(farmer.lang, lot.outcome === 'no-bids' ? 'bot.noBidsClosed' : 'bot.expired'),
-      )
-      for (const phone of Object.values(rec.phones)) {
-        const { user } = await this.user(phone)
-        await this.text(phone, t(user.lang, 'wa.lotClosed'))
-      }
+      await this.locked(`lot:${id}`, () => this.sweepOne(id, now))
+    }
+  }
+
+  private async sweepOne(id: string, now: number): Promise<void> {
+    const rec = await this.getLot(id)
+    if (!rec) return void (await this.removeOpen(id))
+    const lot = tick(rec.lot, now)
+    if (lot.status !== 'closed') return
+    await this.saveLot(id, { ...rec, lot })
+    await this.removeOpen(id)
+    const { user: farmer } = await this.user(rec.farmer)
+    farmer.conv = { ...farmer.conv, step: 'closed' }
+    await this.saveUser(farmer)
+    await this.text(
+      farmer.phone,
+      t(farmer.lang, lot.outcome === 'no-bids' ? 'bot.noBidsClosed' : 'bot.expired'),
+    )
+    for (const phone of Object.values(rec.phones)) {
+      const { user } = await this.user(phone)
+      await this.text(phone, t(user.lang, 'wa.lotClosed'))
     }
   }
 }

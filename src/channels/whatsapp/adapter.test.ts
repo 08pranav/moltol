@@ -349,3 +349,25 @@ describe('webhook handlers', () => {
     expect(logs.join('')).not.toContain('919000000001')
   })
 })
+
+describe('store locks', () => {
+  test('memory setNx sets once and del frees the key', async () => {
+    const s = new MemoryStore()
+    expect(await s.setNx('k', 1, 10)).toBe(true)
+    expect(await s.setNx('k', 2, 10)).toBe(false)
+    await s.del('k')
+    expect(await s.setNx('k', 3, 10)).toBe(true)
+  })
+  test('upstash setNx uses SET NX EX and reads OK / null', async () => {
+    const seen: unknown[] = []
+    const results = ['OK', null]
+    const f = vi.fn(async (_u: string | URL | Request, init?: RequestInit) => {
+      seen.push(JSON.parse(init?.body as string))
+      return new Response(JSON.stringify({ result: results.shift() }))
+    })
+    const s = new UpstashStore('https://kv.example', 't', f as unknown as typeof fetch)
+    expect(await s.setNx('lock:a', 1, 10)).toBe(true)
+    expect(await s.setNx('lock:a', 1, 10)).toBe(false)
+    expect(seen[0]).toEqual(['SET', 'lock:a', '1', 'NX', 'EX', 10])
+  })
+})

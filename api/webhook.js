@@ -253,6 +253,7 @@ var hi = {
   "wa.farmerAsk": "\u0907\u0938 \u092D\u093E\u0935 \u092A\u0930 \u092C\u0947\u091A\u0947\u0902?",
   "wa.won": "\u0906\u092A \u091C\u0940\u0924\u0947! {crop}, {qty} \u0915\u094D\u0935\u093F\u0902\u091F\u0932, \u20B9{amount} \u092A\u094D\u0930\u0924\u093F \u0915\u094D\u0935\u093F\u0902\u091F\u0932\u0964\n\u0939\u092C: {hub}\u0964\n\u0939\u092C \u092A\u0930 \u0924\u094C\u0932 \u0915\u0947 \u092C\u093E\u0926 \u092D\u0941\u0917\u0924\u093E\u0928 \u091C\u093E\u0930\u0940 \u0939\u094B\u0917\u093E\u0964",
   "wa.lotClosed": "\u092F\u0939 \u092E\u093E\u0932 \u092C\u0902\u0926 \u0939\u094B \u0917\u092F\u093E\u0964",
+  "wa.badAmount": "\u092C\u094B\u0932\u0940 \u0938\u0939\u0940 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u20B9{max} \u0924\u0915 \u0915\u0940 \u092C\u094B\u0932\u0940 \u0932\u0917\u093E\u0907\u090F\u0964",
   "bid.title": "\u0938\u092C\u0938\u0947 \u090A\u0901\u091A\u0940 \u092C\u094B\u0932\u0940",
   "bid.none": "\u0905\u092D\u0940 \u0915\u094B\u0908 \u092C\u094B\u0932\u0940 \u0928\u0939\u0940\u0902\u0964 \u0916\u0930\u0940\u0926\u093E\u0930 \u0926\u0947\u0916 \u0930\u0939\u0947 \u0939\u0948\u0902\u0964",
   "bid.perQuintal": "\u092A\u094D\u0930\u0924\u093F \u0915\u094D\u0935\u093F\u0902\u091F\u0932",
@@ -335,6 +336,7 @@ var en = {
   "wa.farmerAsk": "Sell at this price?",
   "wa.won": "You won! {crop}, {qty} quintal, \u20B9{amount} per quintal.\nHub: {hub}.\nPayment is released at the hub after weigh-in.",
   "wa.lotClosed": "This lot is closed.",
+  "wa.badAmount": "That bid is not valid. Bid up to \u20B9{max}.",
   "bid.title": "Top bid",
   "bid.none": "No bids yet. Buyers are looking.",
   "bid.perQuintal": "per quintal",
@@ -572,6 +574,10 @@ function maskPhone(phone) {
 // src/channels/whatsapp/flow.ts
 var CROPS2 = new Set(PHOTO_CHOICES);
 var SEEN_TTL = 7 * 24 * 3600;
+var LOCK_TTL = 10;
+var LOCK_TRIES = 100;
+var LOCK_WAIT_MS = 25;
+var MAX_BID_TIMES_MANDI = 3;
 var inr = (n) => n.toLocaleString("en-IN");
 function cropName(lang, crop) {
   return t(lang, `crop.${crop}`);
@@ -638,6 +644,29 @@ var WhatsAppBot = class {
   async openList() {
     return await this.d.store.get("lots:open") ?? [];
   }
+  /**
+   * Runs one change to shared state at a time. Webhook calls can overlap, and two bids
+   * read-modify-writing the same lot would lose one of them.
+   */
+  async locked(name, work) {
+    const key = `lock:${name}`;
+    let tries = 0;
+    while (!await this.d.store.setNx(key, 1, LOCK_TTL)) {
+      if (++tries > LOCK_TRIES) throw new Error(`could not lock ${name}`);
+      await new Promise((r) => setTimeout(r, LOCK_WAIT_MS));
+    }
+    try {
+      return await work();
+    } finally {
+      await this.d.store.del(key);
+    }
+  }
+  addOpen(id) {
+    return this.locked("open", async () => {
+      const list = await this.openList();
+      if (!list.includes(id)) await this.d.store.set("lots:open", [...list, id]);
+    });
+  }
   // sending. A failed send is logged and never stops the rest of the flow.
   async text(to, body) {
     try {
@@ -669,8 +698,7 @@ var WhatsAppBot = class {
       this.log(`ignored message from ${maskPhone(m.from)} (not on the allowlist)`);
       return;
     }
-    if (await this.d.store.get(`seen:${m.id}`)) return;
-    await this.d.store.set(`seen:${m.id}`, true, SEEN_TTL);
+    if (!await this.d.store.setNx(`seen:${m.id}`, true, SEEN_TTL)) return;
     const now = this.d.now();
     await this.sweep(now);
     const { user, isNew } = await this.user(m.from);
@@ -689,7 +717,7 @@ var WhatsAppBot = class {
       const join = upper.match(/^JOIN(?:\s+(\w+))?$/);
       if (join) return this.join(user, isNew, join[1]?.toLowerCase());
       if (upper === "STOP") return this.stop(user);
-      const bid = upper.match(/^BID\s+(\d+)$/);
+      const bid = upper.match(/^BID\s+(\d{1,7})$/);
       if (bid) return this.buyerBid(user, this.latestLotFor(user), Number(bid[1]), now);
     }
     if (m.kind === "button") {
@@ -759,7 +787,11 @@ var WhatsAppBot = class {
       PHOTO_CHOICES.map((c) => ({ id: `crop:${c}`, title: cropName(user.lang, c) }))
     );
   }
-  async farmerStep(user, event, now) {
+  farmerStep(user, event, now) {
+    const id = user.lotId;
+    return id ? this.locked(`lot:${id}`, () => this.farmerStepInner(user, event, now)) : this.farmerStepInner(user, event, now);
+  }
+  async farmerStepInner(user, event, now) {
     const rec = user.lotId ? await this.getLot(user.lotId) : null;
     const lotId = user.conv.step === "confirm" ? `wa-${await this.d.store.incr("lots:seq")}` : "wa-pending";
     const step = handle(user.conv, event, {
@@ -780,7 +812,7 @@ var WhatsAppBot = class {
       };
       user.lotId = step.lot.id;
       await this.saveLot(step.lot.id, created);
-      await this.d.store.set("lots:open", [...await this.openList(), step.lot.id]);
+      await this.addOpen(step.lot.id);
       await this.say(user, step.bot, step.lot);
       await this.alertBuyers(created);
       return;
@@ -825,6 +857,10 @@ var WhatsAppBot = class {
     }
   }
   async buyerBid(user, lotId, amount, now) {
+    if (!lotId) return this.text(user.phone, t(user.lang, "wa.noLot"));
+    return this.locked(`lot:${lotId}`, () => this.placeUnderLock(user, lotId, amount, now));
+  }
+  async placeUnderLock(user, lotId, amount, now) {
     const rec = lotId ? await this.getLot(lotId) : null;
     if (!rec) return this.text(user.phone, t(user.lang, "wa.noLot"));
     if (rec.farmer === user.phone) return this.text(user.phone, t(user.lang, "wa.ownLot"));
@@ -832,6 +868,10 @@ var WhatsAppBot = class {
     if (lot.status !== "open") {
       await this.saveLot(lotId, { ...rec, lot });
       return this.text(user.phone, t(user.lang, "wa.lotClosed"));
+    }
+    const cap = MAX_BID_TIMES_MANDI * DEMO_MANDI.pricePerQuintal[lot.crop];
+    if (amount !== void 0 && amount > cap) {
+      return this.text(user.phone, t(user.lang, "wa.badAmount", { max: inr(cap) }));
     }
     const before = topBid(lot);
     const offer = amount ?? bidOffer(lot, DEMO_MANDI.pricePerQuintal[lot.crop]);
@@ -895,11 +935,13 @@ var WhatsAppBot = class {
       }
     }
   }
-  async removeOpen(id) {
-    await this.d.store.set(
-      "lots:open",
-      (await this.openList()).filter((x) => x !== id)
-    );
+  removeOpen(id) {
+    return this.locked("open", async () => {
+      await this.d.store.set(
+        "lots:open",
+        (await this.openList()).filter((x) => x !== id)
+      );
+    });
   }
   /**
    * Serverless functions have no timers, so windows are closed when the next message arrives.
@@ -907,27 +949,26 @@ var WhatsAppBot = class {
    */
   async sweep(now) {
     for (const id of await this.openList()) {
-      const rec = await this.getLot(id);
-      if (!rec) {
-        await this.removeOpen(id);
-        continue;
-      }
-      const lot = tick(rec.lot, now);
-      if (lot.status !== "closed") continue;
-      const next = { ...rec, lot };
-      await this.saveLot(id, next);
-      await this.removeOpen(id);
-      const { user: farmer } = await this.user(rec.farmer);
-      farmer.conv = { ...farmer.conv, step: "closed" };
-      await this.saveUser(farmer);
-      await this.text(
-        farmer.phone,
-        t(farmer.lang, lot.outcome === "no-bids" ? "bot.noBidsClosed" : "bot.expired")
-      );
-      for (const phone of Object.values(rec.phones)) {
-        const { user } = await this.user(phone);
-        await this.text(phone, t(user.lang, "wa.lotClosed"));
-      }
+      await this.locked(`lot:${id}`, () => this.sweepOne(id, now));
+    }
+  }
+  async sweepOne(id, now) {
+    const rec = await this.getLot(id);
+    if (!rec) return void await this.removeOpen(id);
+    const lot = tick(rec.lot, now);
+    if (lot.status !== "closed") return;
+    await this.saveLot(id, { ...rec, lot });
+    await this.removeOpen(id);
+    const { user: farmer } = await this.user(rec.farmer);
+    farmer.conv = { ...farmer.conv, step: "closed" };
+    await this.saveUser(farmer);
+    await this.text(
+      farmer.phone,
+      t(farmer.lang, lot.outcome === "no-bids" ? "bot.noBidsClosed" : "bot.expired")
+    );
+    for (const phone of Object.values(rec.phones)) {
+      const { user } = await this.user(phone);
+      await this.text(phone, t(user.lang, "wa.lotClosed"));
     }
   }
 };
@@ -1019,6 +1060,15 @@ var MemoryStore = class {
     await this.set(key, next);
     return next;
   }
+  async setNx(key, value, ttlSeconds) {
+    void ttlSeconds;
+    if (this.data.has(key)) return false;
+    this.data.set(key, JSON.stringify(value));
+    return true;
+  }
+  async del(key) {
+    this.data.delete(key);
+  }
 };
 var UpstashStore = class {
   url;
@@ -1049,6 +1099,12 @@ var UpstashStore = class {
   }
   async incr(key) {
     return Number(await this.run(["INCR", key]));
+  }
+  async setNx(key, value, ttlSeconds) {
+    return await this.run(["SET", key, JSON.stringify(value), "NX", "EX", ttlSeconds]) === "OK";
+  }
+  async del(key) {
+    await this.run(["DEL", key]);
   }
 };
 

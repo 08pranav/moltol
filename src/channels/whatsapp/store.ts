@@ -4,6 +4,9 @@ export interface Store {
   set(key: string, value: unknown, ttlSeconds?: number): Promise<void>
   /** Adds one to a counter and returns the new value */
   incr(key: string): Promise<number>
+  /** Sets the key only if it does not exist yet. Returns true when this call set it. */
+  setNx(key: string, value: unknown, ttlSeconds: number): Promise<boolean>
+  del(key: string): Promise<void>
 }
 
 export class MemoryStore implements Store {
@@ -19,6 +22,15 @@ export class MemoryStore implements Store {
     const next = ((await this.get<number>(key)) ?? 0) + 1
     await this.set(key, next)
     return next
+  }
+  async setNx(key: string, value: unknown, ttlSeconds?: number): Promise<boolean> {
+    void ttlSeconds // memory keys do not expire
+    if (this.data.has(key)) return false
+    this.data.set(key, JSON.stringify(value))
+    return true
+  }
+  async del(key: string): Promise<void> {
+    this.data.delete(key)
   }
 }
 
@@ -54,5 +66,11 @@ export class UpstashStore implements Store {
   }
   async incr(key: string): Promise<number> {
     return Number(await this.run(['INCR', key]))
+  }
+  async setNx(key: string, value: unknown, ttlSeconds: number): Promise<boolean> {
+    return (await this.run(['SET', key, JSON.stringify(value), 'NX', 'EX', ttlSeconds])) === 'OK'
+  }
+  async del(key: string): Promise<void> {
+    await this.run(['DEL', key])
   }
 }

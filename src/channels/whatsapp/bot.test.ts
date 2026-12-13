@@ -303,3 +303,68 @@ describe('logs', () => {
     expect(logs.join('\n')).not.toMatch(/9190000000\d\d/)
   })
 })
+
+describe('overlapping webhook calls', () => {
+  test('two bids at the same moment both land, one after the other', async () => {
+    await farmerPostsLot()
+    const bidId = msg.to(BUYER1).find((s) => s.buttons)!.buttons![0].id
+    await Promise.all([bot.handle(tap(BUYER1, bidId)), bot.handle(tap(BUYER2, bidId))])
+    const amounts = msg
+      .to(FARMER)
+      .map((s) => s.body.match(/₹([\d,]+)/)?.[1])
+      .filter(Boolean)
+    expect(amounts).toContain('1,840')
+    expect(amounts).toContain('1,850')
+    // the loser of the race was outbid, not silently dropped
+    const outbid = [...msg.to(BUYER1), ...msg.to(BUYER2)].filter((s) =>
+      s.body.startsWith('Someone bid'),
+    )
+    expect(outbid).toHaveLength(1)
+  })
+
+  test('the same message arriving twice at once is handled once', async () => {
+    const m = text(FARMER, 'hi')
+    await Promise.all([bot.handle(m), bot.handle(m), bot.handle(m)])
+    const greetings = msg.to(FARMER).filter((s) => s.body.includes('मोलतोल'))
+    expect(greetings).toHaveLength(1)
+  })
+
+  test('a lock is released even when the work fails', async () => {
+    await farmerPostsLot()
+    const store = new MemoryStore()
+    const failing = new WhatsAppBot({
+      store,
+      msg,
+      cfg: readConfig({ CHANNEL: 'whatsapp', ALLOWED_NUMBERS: BUYER1 }),
+      now: () => clock,
+    })
+    // a lot that does not exist leaves no lock behind
+    await failing.handle(text(BUYER1, 'bid 1900'))
+    expect(await store.get('lock:lot:')).toBeNull()
+  })
+})
+
+describe('typed bid limits', () => {
+  test('too many digits is not a bid command', async () => {
+    await farmerPostsLot()
+    const before = msg.to(BUYER1).length
+    await bot.handle(text(BUYER1, 'bid 99999999999999'))
+    const reply = msg.to(BUYER1).slice(before)
+    expect(reply.some((s) => s.body.includes('₹99'))).toBe(false)
+  })
+
+  test('an absurd amount is refused with the allowed maximum', async () => {
+    await farmerPostsLot()
+    await bot.handle(text(BUYER1, 'bid 9000000'))
+    expect(msg.last(BUYER1)?.body).toBe('That bid is not valid. Bid up to ₹6,300.')
+    // the lot is untouched: the next ordinary bid is still the opening bid
+    await bot.handle(text(BUYER2, 'bid 1900'))
+    expect(msg.last(FARMER)?.body).toContain('₹1,900')
+  })
+
+  test('the largest allowed bid goes through', async () => {
+    await farmerPostsLot()
+    await bot.handle(text(BUYER1, 'bid 6300'))
+    expect(msg.last(BUYER1)?.body).toContain('₹6,300')
+  })
+})
