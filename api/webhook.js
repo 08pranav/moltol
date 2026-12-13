@@ -34,6 +34,15 @@ var DEFAULT_RULES = {
   defaultWindowMs: 20 * MINUTE
 };
 
+// src/engine/terms.ts
+var DEFAULT_TERMS = { kind: "weighin" };
+function isPayTerm(x) {
+  if (typeof x !== "object" || x === null) return false;
+  const t2 = x;
+  if (t2.kind === "today" || t2.kind === "weighin") return true;
+  return t2.kind === "days" && Number.isInteger(t2.n) && t2.n > 0 && t2.n <= 90;
+}
+
 // src/engine/lot.ts
 var isPositiveInt = (n) => Number.isInteger(n) && n > 0;
 function createLot(input) {
@@ -76,11 +85,10 @@ function nextMinBid(lot) {
   const top = topBid(lot);
   return top ? top.amount + lot.rules.minStep : lot.rules.minStep;
 }
-function fallbackBid(lot) {
-  const top = topBid(lot);
-  if (!top) return null;
-  for (let i = lot.bids.length - 2; i >= 0; i--) {
-    if (lot.bids[i].buyerId !== top.buyerId) return lot.bids[i];
+function fallbackBid(lot, chosen = topBid(lot)) {
+  if (!chosen) return null;
+  for (let i = lot.bids.length - 1; i >= 0; i--) {
+    if (lot.bids[i].buyerId !== chosen.buyerId) return lot.bids[i];
   }
   return null;
 }
@@ -93,11 +101,12 @@ function tick(lot, now) {
     outcome: lot.bids.length ? "expired" : "no-bids"
   };
 }
-function placeBid(lot, buyerId, amount, now) {
+function placeBid(lot, buyerId, amount, now, terms = DEFAULT_TERMS) {
   const current = tick(lot, now);
   if (current.status === "intake") return { ok: false, reason: "not-open", lot: current };
   if (current.status === "closed") return { ok: false, reason: "lot-closed", lot: current };
   if (!isPositiveInt(amount)) return { ok: false, reason: "invalid-amount", lot: current };
+  if (!isPayTerm(terms)) return { ok: false, reason: "invalid-terms", lot: current };
   const top = topBid(current);
   if (top && top.buyerId === buyerId) {
     return { ok: false, reason: "already-top-bidder", lot: current };
@@ -107,7 +116,8 @@ function placeBid(lot, buyerId, amount, now) {
     id: `${current.id}-b${current.bids.length + 1}`,
     buyerId,
     amount,
-    placedAt: now
+    placedAt: now,
+    terms
   };
   const late = current.closesAt - now <= current.rules.extensionWindowMs;
   return {
@@ -120,20 +130,22 @@ function placeBid(lot, buyerId, amount, now) {
     }
   };
 }
-function farmerAccept(lot, now) {
+function farmerAccept(lot, now, bidId) {
   const current = tick(lot, now);
   if (current.status === "intake") return { ok: false, reason: "not-open", lot: current };
   if (current.status === "closed") return { ok: false, reason: "lot-closed", lot: current };
-  const top = topBid(current);
-  if (!top) return { ok: false, reason: "no-bids", lot: current };
+  if (!current.bids.length) return { ok: false, reason: "no-bids", lot: current };
+  const top = bidId === void 0 ? topBid(current) : current.bids.find((b) => b.id === bidId);
+  if (!top) return { ok: false, reason: "no-such-bid", lot: current };
   if (top.amount < current.reservePrice) {
     return { ok: false, reason: "reserve-not-met", lot: current };
   }
-  const fb = fallbackBid(current);
+  const fb = fallbackBid(current, top);
   const sale = {
     buyerId: top.buyerId,
     amount: top.amount,
     at: now,
+    terms: top.terms,
     fallback: fb ? {
       buyerId: fb.buyerId,
       amount: fb.amount,
@@ -150,7 +162,8 @@ function farmerAccept(lot, now) {
 var byId = (buyers) => new Map(buyers.map((b) => [b.id, b]));
 function farmerView(lot, buyers) {
   const top = topBid(lot);
-  const buyer = top ? byId(buyers).get(top.buyerId) : void 0;
+  const lookup = byId(buyers);
+  const buyer = top ? lookup.get(top.buyerId) : void 0;
   return {
     lotId: lot.id,
     status: lot.status,
@@ -158,7 +171,21 @@ function farmerView(lot, buyers) {
     topBid: top ? top.amount : null,
     topBuyerBadges: buyer ? [...buyer.badges] : [],
     closesAt: lot.closesAt,
-    canAccept: lot.status === "open" && top !== null && top.amount >= lot.reservePrice
+    canAccept: lot.status === "open" && top !== null && top.amount >= lot.reservePrice,
+    bids: [...lot.bids].reverse().map((b, i) => {
+      const buyer2 = lookup.get(b.buyerId);
+      return {
+        bidId: b.id,
+        alias: buyer2 ? buyer2.alias : "Unknown buyer",
+        badges: buyer2 ? [...buyer2.badges] : [],
+        amount: b.amount,
+        total: b.amount * lot.quantityQuintal,
+        terms: b.terms,
+        placedAt: b.placedAt,
+        isTop: i === 0,
+        canAccept: lot.status === "open" && b.amount >= lot.reservePrice
+      };
+    })
   };
 }
 
@@ -262,7 +289,24 @@ var hi = {
   "bid.deposit": "\u091C\u092E\u093E \u0930\u093E\u0936\u093F \u0938\u0941\u0930\u0915\u094D\u0937\u093F\u0924",
   "bid.closed": "\u092C\u0902\u0926",
   "bid.sold": "\u092C\u093F\u0915 \u0917\u092F\u093E",
-  "bid.sr": "\u0938\u092C\u0938\u0947 \u090A\u0901\u091A\u0940 \u092C\u094B\u0932\u0940 \u20B9{amount} \u092A\u094D\u0930\u0924\u093F \u0915\u094D\u0935\u093F\u0902\u091F\u0932"
+  "bid.sr": "\u0938\u092C\u0938\u0947 \u090A\u0901\u091A\u0940 \u092C\u094B\u0932\u0940 \u20B9{amount} \u092A\u094D\u0930\u0924\u093F \u0915\u094D\u0935\u093F\u0902\u091F\u0932",
+  "term.today": "\u0906\u091C \u0939\u0940 \u092D\u0941\u0917\u0924\u093E\u0928",
+  "term.weighin": "\u0924\u094C\u0932 \u092A\u0930 \u092D\u0941\u0917\u0924\u093E\u0928",
+  "term.days": "{n} \u0926\u093F\u0928 \u092E\u0947\u0902 \u092D\u0941\u0917\u0924\u093E\u0928",
+  "term.weeks": "{n} \u0939\u092B\u094D\u0924\u0947 \u092E\u0947\u0902 \u092D\u0941\u0917\u0924\u093E\u0928",
+  "term.credit": "\u0909\u0927\u093E\u0930",
+  "bids.title": "\u0938\u092D\u0940 \u092C\u094B\u0932\u093F\u092F\u093E\u0901",
+  "bids.total": "\u0915\u0941\u0932 \u20B9{total}",
+  "bids.highest": "\u0938\u092C\u0938\u0947 \u090A\u0901\u091A\u0940",
+  "bids.sell": "\u0907\u0938\u0947 \u092C\u0947\u091A\u0947\u0902",
+  "bids.confirm": "\u092C\u093F\u0915\u094D\u0930\u0940 \u092A\u0915\u094D\u0915\u0940 \u0915\u0930\u0947\u0902",
+  "bids.back": "\u0935\u093E\u092A\u0938",
+  "bids.creditWarn": "\u0909\u0927\u093E\u0930 \u0915\u093E \u091C\u094B\u0916\u093F\u092E: \u092D\u0941\u0917\u0924\u093E\u0928 {n} \u0926\u093F\u0928 \u092C\u093E\u0926 \u092E\u093F\u0932\u0947\u0917\u093E\u0964 \u0926\u0947\u0930 \u092F\u093E \u0928 \u092E\u093F\u0932\u0928\u0947 \u0915\u093E \u091C\u094B\u0916\u093F\u092E \u0906\u092A\u0915\u093E \u0939\u0948\u0964",
+  "bids.minAgo": "{m} \u092E\u093F\u0928\u091F \u092A\u0939\u0932\u0947",
+  "bids.now": "\u0905\u092D\u0940",
+  "bids.none": "\u0905\u092D\u0940 \u0915\u094B\u0908 \u092C\u094B\u0932\u0940 \u0928\u0939\u0940\u0902\u0964",
+  "card.terms": "\u092D\u0941\u0917\u0924\u093E\u0928",
+  "ui.sellBid": "\u20B9{amount} \u092A\u0930 \u092C\u0947\u091A\u0947\u0902"
 };
 var en = {
   "chat.name": "Moltol",
@@ -345,7 +389,24 @@ var en = {
   "bid.deposit": "Deposit held",
   "bid.closed": "Closed",
   "bid.sold": "Sold",
-  "bid.sr": "Top bid \u20B9{amount} per quintal"
+  "bid.sr": "Top bid \u20B9{amount} per quintal",
+  "term.today": "Pays today",
+  "term.weighin": "Pays at weigh-in",
+  "term.days": "Pays in {n} days",
+  "term.weeks": "Pays in {n} weeks",
+  "term.credit": "Credit",
+  "bids.title": "All bids",
+  "bids.total": "Total \u20B9{total}",
+  "bids.highest": "Highest",
+  "bids.sell": "Sell to this bid",
+  "bids.confirm": "Confirm sale",
+  "bids.back": "Back",
+  "bids.creditWarn": "Credit risk: you are paid after {n} days and carry the risk of late or no payment.",
+  "bids.minAgo": "{m} min ago",
+  "bids.now": "just now",
+  "bids.none": "No bids yet.",
+  "card.terms": "Payment",
+  "ui.sellBid": "Sell at \u20B9{amount}"
 };
 var strings = { hi, en };
 function t(lang, key, vars = {}) {
@@ -414,7 +475,10 @@ var WAIT = /* @__PURE__ */ new Set(["\u0930\u0941\u0915\u093F\u090F", "\u0930\u0
 function normalise(text2) {
   return text2.trim().toLowerCase().replace(/[“”"'.!।,]+/g, "").trim();
 }
-function userBody(event) {
+function userBody(event, lot) {
+  if (event.type === "accept") {
+    return { kind: "accept", amount: lot?.bids.find((b) => b.id === event.bidId)?.amount ?? 0 };
+  }
   if (event.type === "photo") return { kind: "photo", crop: event.crop };
   if (event.type === "text") return { kind: "typed", text: event.text.trim() };
   return { kind: "quick", key: event.id === "yes" ? "ui.yes" : "ui.wait" };
@@ -432,7 +496,7 @@ function intro() {
   return [{ key: "bot.greeting" }, { key: "bot.askPhoto" }];
 }
 function handle(state, event, ctx) {
-  const user = userBody(event);
+  const user = userBody(event, ctx.lot);
   const stay = (bot2) => ({ state, user, bot: bot2 });
   switch (state.step) {
     case "photo": {
@@ -506,11 +570,11 @@ function handle(state, event, ctx) {
       return stay([{ key: "bot.confirmHint" }]);
     }
     case "bidding": {
-      const choice = confirmChoice(event);
+      const choice = event.type === "accept" ? "yes" : confirmChoice(event);
       if (choice === "wait") return stay([{ key: "bot.keepWaiting" }]);
       if (choice !== "yes") return stay([{ key: "bot.alreadyPosted" }]);
       if (!ctx.lot) return stay([{ key: "bot.noBidsYet" }]);
-      const r = farmerAccept(ctx.lot, ctx.now);
+      const r = farmerAccept(ctx.lot, ctx.now, event.type === "accept" ? event.bidId : void 0);
       if (r.ok && r.lot.sale) {
         return {
           state: { ...state, step: "sold" },
@@ -527,6 +591,7 @@ function handle(state, event, ctx) {
       }
       if (!r.ok && r.reason === "reserve-not-met") return stay([{ key: "bot.reserveNotMet" }]);
       if (!r.ok && r.reason === "no-bids") return stay([{ key: "bot.noBidsYet" }]);
+      if (!r.ok && r.reason === "no-such-bid") return stay([{ key: "bot.error" }]);
       return { state: { ...state, step: "closed" }, user, bot: [{ key: "bot.closedAlready" }] };
     }
     case "sold":

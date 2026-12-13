@@ -1,4 +1,4 @@
-import type { Lot } from '../engine'
+import type { Lot, PayTerm } from '../engine'
 import { topBid } from '../engine'
 import { mulberry32 } from './prng'
 
@@ -74,4 +74,20 @@ export function scriptedAmount(lot: Lot, bid: ScriptedBid, mandiPrice: number): 
 export function bidOffer(lot: Lot, mandiPrice: number): number {
   const top = topBid(lot)
   return top ? top.amount + lot.rules.minStep : openingBid(mandiPrice, lot.rules.minStep)
+}
+
+const TERM_CYCLE: PayTerm[] = [
+  { kind: 'weighin' },
+  { kind: 'today' },
+  { kind: 'weighin' },
+  { kind: 'days', n: 7 },
+  { kind: 'today' },
+  { kind: 'days', n: 14 },
+  { kind: 'weighin' },
+  { kind: 'days', n: 30 },
+]
+
+/** Terms of a scripted bid. Fixed by position, so every run of the demo reads the same. */
+export function scriptedTerms(position: number): PayTerm {
+  return TERM_CYCLE[position % TERM_CYCLE.length]
 }

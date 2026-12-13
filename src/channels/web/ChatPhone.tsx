@@ -7,8 +7,17 @@ import {
   type FormEvent,
   type RefObject,
 } from 'react'
-import { DEMO_HUB, DEMO_MANDI, farmerView, vsMandi, type Crop, type Lot } from '../../engine'
-import { t, type Lang, type MessageKey, type Vars } from '../../i18n'
+import {
+  DEMO_HUB,
+  DEMO_MANDI,
+  farmerView,
+  isCredit,
+  vsMandi,
+  type Crop,
+  type FarmerBid,
+  type Lot,
+} from '../../engine'
+import { t, termText, type Lang, type MessageKey, type Vars } from '../../i18n'
 import { PhoneFrame } from '../../ui'
 import {
   START,
@@ -22,7 +31,7 @@ import {
 import { CropPhoto } from './CropPhoto'
 import { PHOTO_CHOICES, cropAltKey } from './intake'
 import { DemoSession } from './session'
-import { useSessionLot } from './useSession'
+import { useEngineNow, useSessionLot } from './useSession'
 import { Ticks, type TickStatus } from './Ticks'
 import { formatInr } from '../../ui'
 import './chat.css'
@@ -94,6 +103,8 @@ function SaleCard({ lang, lot }: { lang: Lang; lot: Lot | null }) {
       <dl>
         <dt>{t(lang, 'card.price')}</dt>
         <dd className="wa__card-num">₹{formatInr(lot.sale.amount)}</dd>
+        <dt>{t(lang, 'card.terms')}</dt>
+        <dd>{termText(lang, lot.sale.terms)}</dd>
         <dt>{t(lang, 'card.hub')}</dt>
         <dd>{DEMO_HUB.name}</dd>
         <dt>{t(lang, 'card.pickup')}</dt>
@@ -106,13 +117,100 @@ function SaleCard({ lang, lot }: { lang: Lang; lot: Lot | null }) {
           {compare}
         </dd>
       </dl>
-      <p className="wa__card-pay">{t(lang, 'card.payment')}</p>
+      {lot.sale.terms.kind === 'weighin' && (
+        <p className="wa__card-pay">{t(lang, 'card.payment')}</p>
+      )}
     </div>
   )
 }
 
-function LiveBid({ lang, lot, session }: { lang: Lang; lot: Lot | null; session: DemoSession }) {
+function agoText(lang: Lang, nowMs: number, at: number) {
+  const m = Math.floor(Math.max(0, nowMs - at) / 60_000)
+  return m < 1 ? t(lang, 'bids.now') : t(lang, 'bids.minAgo', { m })
+}
+
+function BidRow({
+  lang,
+  bid,
+  now,
+  canSell,
+  onSell,
+}: {
+  lang: Lang
+  bid: FarmerBid
+  now: number
+  canSell: boolean
+  onSell: (bidId: string) => void
+}) {
+  const [asking, setAsking] = useState(false)
+  const credit = isCredit(bid.terms)
+  const days = bid.terms.kind === 'days' ? bid.terms.n : 0
+  return (
+    <li className={`wa__bid${bid.isTop ? ' is-top' : ''}`} data-testid="bid-row">
+      <div className="wa__bid-main">
+        <span className="wa__bid-amount">₹{formatInr(bid.amount)}</span>
+        <span className="wa__bid-total">
+          {t(lang, 'bids.total', { total: formatInr(bid.total) })}
+        </span>
+      </div>
+      <div className="wa__bid-tags">
+        {bid.isTop && <span className="wa__tag wa__tag--top">{t(lang, 'bids.highest')}</span>}
+        <span className={`wa__tag${credit ? ' wa__tag--credit' : ''}`}>
+          {credit && <span aria-hidden="true">⚠ </span>}
+          {credit && <span>{t(lang, 'term.credit')}: </span>}
+          {termText(lang, bid.terms)}
+        </span>
+      </div>
+      <div className="wa__bid-foot">
+        <span className="wa__bid-who">
+          {bid.alias} · {agoText(lang, now, bid.placedAt)}
+        </span>
+        {canSell && bid.canAccept && !asking && (
+          <button
+            type="button"
+            className="wa__sell"
+            onClick={() => (credit ? setAsking(true) : onSell(bid.bidId))}
+          >
+            {t(lang, 'bids.sell')}
+          </button>
+        )}
+      </div>
+      {asking && (
+        <div className="wa__warn" role="alert">
+          <p>{t(lang, 'bids.creditWarn', { n: days })}</p>
+          <div className="wa__warn-actions">
+            <button type="button" className="wa__sell" onClick={() => onSell(bid.bidId)}>
+              {t(lang, 'bids.confirm')}
+            </button>
+            <button
+              type="button"
+              className="wa__sell wa__sell--ghost"
+              onClick={() => setAsking(false)}
+            >
+              {t(lang, 'bids.back')}
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function LiveBid({
+  lang,
+  lot,
+  session,
+  canSell,
+  onSell,
+}: {
+  lang: Lang
+  lot: Lot | null
+  session: DemoSession
+  canSell: boolean
+  onSell: (bidId: string) => void
+}) {
   const view = lot ? farmerView(lot, session.buyers) : null
+  const now = useEngineNow(session)
   const top = view?.topBid ?? null
   const closed = view !== null && view.status === 'closed'
   const below = lot !== null && top !== null && top < lot.reservePrice
@@ -140,6 +238,23 @@ function LiveBid({ lang, lot, session }: { lang: Lang; lot: Lot | null; session:
         <span className="wa__live-state">
           {t(lang, view?.outcome === 'sold' ? 'bid.sold' : 'bid.closed')}
         </span>
+      )}
+      {view && view.bids.length > 0 && (
+        <div className="wa__bids">
+          <span className="wa__live-title">{t(lang, 'bids.title')}</span>
+          <ul className="wa__bidlist" data-testid="bid-list">
+            {view.bids.map((b) => (
+              <BidRow
+                key={b.bidId}
+                lang={lang}
+                bid={b}
+                now={now}
+                canSell={canSell && view.status === 'open'}
+                onSell={onSell}
+              />
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
@@ -357,10 +472,23 @@ export function ChatPhone({
               {m.bot && !m.bot.live && !m.bot.card && (
                 <p className="wa__text">{botText(lang, m.bot)}</p>
               )}
-              {m.bot?.live && <LiveBid lang={lang} lot={lot} session={session} />}
+              {m.bot?.live && (
+                <LiveBid
+                  lang={lang}
+                  lot={lot}
+                  session={session}
+                  canSell={showReplies && conv.step === 'bidding'}
+                  onSell={(bidId) => act({ type: 'accept', bidId })}
+                />
+              )}
               {m.bot?.card && <SaleCard lang={lang} lot={lot} />}
               {m.user?.kind === 'typed' && <p className="wa__text">{m.user.text}</p>}
               {m.user?.kind === 'quick' && <p className="wa__text">{t(lang, m.user.key)}</p>}
+              {m.user?.kind === 'accept' && (
+                <p className="wa__text">
+                  {t(lang, 'ui.sellBid', { amount: formatInr(m.user.amount) })}
+                </p>
+              )}
               {m.user?.kind === 'photo' && (
                 <div className="wa__photo">
                   <CropPhoto crop={m.user.crop} alt={t(lang, cropAltKey(m.user.crop))} />

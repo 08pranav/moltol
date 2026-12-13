@@ -54,13 +54,19 @@ describe('farmer view', () => {
     expect(v.topBuyerBadges).toEqual(['verified', 'deposit-held'])
   })
 
-  test('does not reveal any other bid, bidder or the bid list', () => {
-    const json = JSON.stringify(farmerView(lotWithBids(), buyers))
-    expect(json).not.toContain('1900')
-    expect(json).not.toContain('2050')
+  test('lists every bid, highest first, with total and terms, by alias only', () => {
+    const view = farmerView(lotWithBids(), buyers)
+    expect(view.bids.map((b) => b.amount)).toEqual([2300, 2050, 1900])
+    expect(view.bids[0]).toMatchObject({
+      isTop: true,
+      total: 2300 * 12,
+      terms: { kind: 'weighin' },
+    })
+    expect(view.bids.filter((b) => b.isTop)).toHaveLength(1)
+    const json = JSON.stringify(view)
     expect(json).not.toContain('buyer-101')
     expect(json).not.toContain('buyer-x')
-    expect(json).not.toContain('bids')
+    expect(json).not.toContain('reserve')
   })
 
   test('never exposes contact details', () => {

@@ -173,3 +173,28 @@
     grid-template-columns: 1fr;
   }
 }
+
+.dash__terms {
+  display: grid;
+  gap: var(--s-1);
+  margin-bottom: var(--s-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.dash__terms select {
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: var(--ink);
+}
+.dash__term {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.dash__term.is-credit {
+  color: var(--alert);
+  font-weight: 600;
+}

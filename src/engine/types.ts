@@ -1,3 +1,5 @@
+import type { PayTerm } from './terms'
+
 export const CROPS = ['onion', 'tomato', 'potato'] as const
 export type Crop = (typeof CROPS)[number]
 
@@ -33,6 +35,8 @@ export interface Bid {
   amount: number
   /** Engine time in ms */
   placedAt: number
+  /** When the buyer pays. Bids made before terms existed read as paid on weigh-in. */
+  terms: PayTerm
 }
 
 export type LotStatus = 'intake' | 'open' | 'closed'
@@ -51,6 +55,7 @@ export interface Sale {
   buyerId: string
   amount: number
   at: number
+  terms: PayTerm
   /** Best bid from a different buyer, kept in case the top buyer falls through */
   fallback: { buyerId: string; amount: number; meetsReserve: boolean } | null
 }
@@ -96,6 +101,8 @@ export type Reason =
   | 'already-top-bidder'
   | 'bid-too-low'
   | 'no-bids'
+  | 'no-such-bid'
+  | 'invalid-terms'
   | 'reserve-not-met'
 
 export type Ok = { ok: true; lot: Lot }
