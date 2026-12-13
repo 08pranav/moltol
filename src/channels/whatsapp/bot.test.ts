@@ -368,3 +368,102 @@ describe('typed bid limits', () => {
     expect(msg.last(BUYER1)?.body).toContain('₹6,300')
   })
 })
+
+class FlakyStore extends MemoryStore {
+  failUserReads = 0
+  override async get<T>(key: string): Promise<T | null> {
+    if (key.startsWith('user:') && this.failUserReads > 0) {
+      this.failUserReads -= 1
+      throw new Error('store unavailable')
+    }
+    return super.get<T>(key)
+  }
+}
+
+function botWith(store: MemoryStore, messenger: Messenger = msg, lock = { tries: 3, waitMs: 5 }) {
+  const cfg = readConfig({
+    CHANNEL: 'whatsapp',
+    ALLOWED_NUMBERS: `${FARMER},${BUYER1},${BUYER2}`,
+    WINDOW_MINUTES: '5',
+  })
+  return new WhatsAppBot({ store, msg: messenger, cfg, now: () => clock, lock })
+}
+
+describe('locks under contention', () => {
+  test('messages are sent after the lot lock is released, not while it is held', async () => {
+    const store = new MemoryStore()
+    const heldWhileSending: boolean[] = []
+    const watching: Messenger = {
+      text: async (to, body) => {
+        msg.sent.push({ to, body })
+        heldWhileSending.push((await store.get('lock:lot:wa-1')) !== null)
+      },
+      buttons: async (to, body, buttons, image) => {
+        msg.sent.push({ to, body, buttons, image })
+        heldWhileSending.push((await store.get('lock:lot:wa-1')) !== null)
+      },
+      downloadMedia: msg.downloadMedia.bind(msg),
+      uploadMedia: msg.uploadMedia.bind(msg),
+    }
+    bot = botWith(store, watching)
+    await farmerPostsLot()
+    const bidId = msg.to(BUYER1).find((s) => s.buttons)!.buttons![0].id
+    heldWhileSending.length = 0
+    await bot.handle(tap(BUYER1, bidId))
+    await bot.handle(tap(BUYER2, bidId))
+    expect(heldWhileSending.length).toBeGreaterThan(3)
+    expect(heldWhileSending.every((held) => !held)).toBe(true)
+  })
+
+  test('a lock held by someone else is waited for, then the bid goes through', async () => {
+    const store = new MemoryStore()
+    bot = botWith(store, msg, { tries: 50, waitMs: 5 })
+    await farmerPostsLot()
+    const bidId = msg.to(BUYER1).find((s) => s.buttons)!.buttons![0].id
+    await store.setNx('lock:lot:wa-1', 'someone-else', 30)
+    const pending = bot.handle(tap(BUYER1, bidId))
+    await new Promise((r) => setTimeout(r, 30))
+    await store.del('lock:lot:wa-1')
+    await pending
+    expect(msg.last(BUYER1)?.body).toContain('₹1,840')
+  })
+
+  test('a bid that cannot get the lock tells the buyer to try again and loses nothing', async () => {
+    const store = new MemoryStore()
+    bot = botWith(store)
+    await farmerPostsLot()
+    const bidId = msg.to(BUYER1).find((s) => s.buttons)!.buttons![0].id
+    await store.setNx('lock:lot:wa-1', 'stuck', 30)
+    await bot.handle(tap(BUYER1, bidId))
+    expect(msg.last(BUYER1)?.body).toBe('Something went wrong. Please try again.')
+    await store.del('lock:lot:wa-1')
+    await bot.handle(tap(BUYER1, bidId))
+    expect(msg.last(BUYER1)?.body).toContain('₹1,840')
+  })
+
+  test('the sweep skips a busy lot instead of failing the message', async () => {
+    const store = new MemoryStore()
+    bot = botWith(store)
+    await farmerPostsLot()
+    await store.setNx('lock:lot:wa-1', 'busy', 30)
+    clock += 6 * 60_000
+    await bot.handle(text(BUYER2, 'JOIN potato'))
+    expect(msg.last(BUYER2)?.body).toContain('Potato')
+    await store.del('lock:lot:wa-1')
+    await bot.handle(text(BUYER2, 'hello'))
+    expect(
+      msg.to(FARMER).some((s) => s.body.includes('समय पूरा') || s.body.includes('कोई बोली नहीं आई')),
+    ).toBe(true)
+  })
+
+  test('a message that fails is forgotten, so handling it again works', async () => {
+    const store = new FlakyStore()
+    bot = botWith(store)
+    const m = text(FARMER, 'hi')
+    store.failUserReads = 1
+    await expect(bot.handle(m)).rejects.toThrow('store unavailable')
+    expect(msg.to(FARMER)).toHaveLength(0)
+    await bot.handle(m)
+    expect(msg.to(FARMER).length).toBeGreaterThan(0)
+  })
+})

@@ -7,6 +7,8 @@ export interface Store {
   /** Sets the key only if it does not exist yet. Returns true when this call set it. */
   setNx(key: string, value: unknown, ttlSeconds: number): Promise<boolean>
   del(key: string): Promise<void>
+  /** Deletes the key only if it still holds this value. Returns true when it deleted. */
+  delIfEquals(key: string, value: unknown): Promise<boolean>
 }
 
 export class MemoryStore implements Store {
@@ -31,6 +33,11 @@ export class MemoryStore implements Store {
   }
   async del(key: string): Promise<void> {
     this.data.delete(key)
+  }
+  async delIfEquals(key: string, value: unknown): Promise<boolean> {
+    if (this.data.get(key) !== JSON.stringify(value)) return false
+    this.data.delete(key)
+    return true
   }
 }
 
@@ -72,5 +79,11 @@ export class UpstashStore implements Store {
   }
   async del(key: string): Promise<void> {
     await this.run(['DEL', key])
+  }
+  async delIfEquals(key: string, value: unknown): Promise<boolean> {
+    // one atomic step on the server: only the holder of the lock can release it
+    const script =
+      "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0"
+    return Number(await this.run(['EVAL', script, 1, key, JSON.stringify(value)])) === 1
   }
 }

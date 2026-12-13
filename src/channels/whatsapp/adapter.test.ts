@@ -371,3 +371,26 @@ describe('store locks', () => {
     expect(seen[0]).toEqual(['SET', 'lock:a', '1', 'NX', 'EX', 10])
   })
 })
+
+describe('lock ownership', () => {
+  test('only the holder of the token can release a lock', async () => {
+    const s = new MemoryStore()
+    await s.setNx('lock:a', 'token-1', 30)
+    expect(await s.delIfEquals('lock:a', 'token-2')).toBe(false)
+    expect(await s.setNx('lock:a', 'token-3', 30)).toBe(false)
+    expect(await s.delIfEquals('lock:a', 'token-1')).toBe(true)
+    expect(await s.setNx('lock:a', 'token-3', 30)).toBe(true)
+  })
+  test('upstash release is one atomic compare-and-delete script', async () => {
+    const seen: unknown[][] = []
+    const f = vi.fn(async (_u: string | URL | Request, init?: RequestInit) => {
+      seen.push(JSON.parse(init?.body as string))
+      return new Response(JSON.stringify({ result: 1 }))
+    })
+    const s = new UpstashStore('https://kv.example', 't', f as unknown as typeof fetch)
+    expect(await s.delIfEquals('lock:a', 'tok')).toBe(true)
+    expect(seen[0][0]).toBe('EVAL')
+    expect(String(seen[0][1])).toContain("redis.call('GET',KEYS[1])==ARGV[1]")
+    expect(seen[0].slice(2)).toEqual([1, 'lock:a', '"tok"'])
+  })
+})
