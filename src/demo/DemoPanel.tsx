@@ -1,5 +1,5 @@
 import { DEMO_SPEED } from '../channels/web/session'
-import type { Lang } from '../i18n'
+import { LANGS, type Lang } from '../i18n'
 import { Button } from '../ui'
 import type { DemoStep } from './runner'
 
@@ -25,6 +25,8 @@ interface Props {
   onLang: (lang: Lang) => void
   onHide: () => void
 }
+
+const LANG_NAME: Record<Lang, string> = { mr: 'मराठी', hi: 'हिंदी', en: 'English' }
 
 const SPEEDS = [1, 5, DEMO_SPEED, 30, 60]
 
@@ -65,7 +67,7 @@ export function DemoPanel(p: Props) {
       </label>
       <div className="demopanel__row" role="group" aria-label="Chat language">
         <span>Chat language</span>
-        {(['hi', 'en'] as const).map((l) => (
+        {LANGS.map((l) => (
           <button
             key={l}
             type="button"
@@ -73,7 +75,7 @@ export function DemoPanel(p: Props) {
             aria-pressed={p.lang === l}
             onClick={() => p.onLang(l)}
           >
-            {l === 'hi' ? 'हिंदी' : 'English'}
+            {LANG_NAME[l]}
           </button>
         ))}
       </div>

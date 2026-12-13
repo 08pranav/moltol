@@ -7,7 +7,7 @@ const devanagari = /[ऀ-ॿ]/
 
 describe('string table', () => {
   test('has both languages', () => {
-    expect([...LANGS].sort()).toEqual(['en', 'hi'])
+    expect([...LANGS].sort()).toEqual(['en', 'hi', 'mr'])
   })
 
   test('every key exists in every language (no missing, no extra)', () => {

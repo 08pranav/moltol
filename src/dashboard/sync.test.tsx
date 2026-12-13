@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test } from 'vitest'
 import { ChatPhone } from '../channels/web/ChatPhone'
 import { DemoSession } from '../channels/web/session'
+import type { Lang } from '../i18n'
 import { Dashboard } from './Dashboard'
 
 function Both({ session }: { session: DemoSession }) {
-  const [lang, setLang] = useState<'hi' | 'en'>('en')
+  const [lang, setLang] = useState<Lang>('en')
   return (
     <>
       <ChatPhone lang={lang} onLangChange={setLang} pace={0} session={session} />

@@ -33,7 +33,7 @@ describe('demo panel', () => {
   test('D typed into the chat box does not open the panel', async () => {
     const user = userEvent.setup()
     render(<Preview {...FAST} buyer="dashboard" />)
-    await user.type(await screen.findByLabelText('संदेश लिखें'), 'dd')
+    await user.type(await screen.findByLabelText('संदेश लिहा'), 'dd')
     expect(screen.queryByRole('complementary', { name: 'Demo controls' })).toBeNull()
   })
 
@@ -78,11 +78,11 @@ describe('scripted demo', () => {
     await openPanel()
     await runToEnd(user)
     const card = screen.getByTestId('sale-card')
-    expect(within(card).getByText('बिक्री पक्की')).toBeTruthy()
+    expect(within(card).getByText('विक्री पक्की')).toBeTruthy()
     expect(within(card).getByText('Demo Hub N-2')).toBeTruthy()
-    expect(within(card).getByText('कल सुबह 7:00 से 9:00')).toBeTruthy()
+    expect(within(card).getByText('उद्या सकाळी 7:00 ते 9:00')).toBeTruthy()
     expect(within(card).getByText('(demo data)')).toBeTruthy()
-    expect(within(card).getByText('भुगतान')).toBeTruthy()
+    expect(within(card).getByText('पेमेंट')).toBeTruthy()
     expect(screen.getByText(/^Sold at ₹/)).toBeTruthy()
   }, 60_000)
 })
@@ -100,7 +100,7 @@ describe('reset', () => {
     expect(stepsOf()).toBe('')
     expect(screen.getByRole('button', { name: 'Run scripted demo' })).toBeTruthy()
     // the chat starts over with its greeting and the three photo buttons
-    expect(await screen.findByRole('button', { name: /प्याज़ की फ़ोटो भेजें/ })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /कांदा चा फोटो पाठवा/ })).toBeTruthy()
 
     // Reset while running stops the run
     await user.click(screen.getByRole('button', { name: 'Run scripted demo' }))

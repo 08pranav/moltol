@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import type { Lot } from '../../engine'
-import type { Lang } from '../../i18n'
+import { t, type Lang } from '../../i18n'
 import { Button } from '../../ui'
 import { ChatPhone } from './ChatPhone'
 import { useDemoSession } from './useSession'
 
 /** The chat on its own page. Phase 4 wires the opened lot to the buyer board. */
 export default function ChatDemo() {
-  const [lang, setLang] = useState<Lang>('hi')
+  const [lang, setLang] = useState<Lang>('mr')
   const [resetKey, setResetKey] = useState(0)
   const [lot, setLot] = useState<Lot | null>(null)
   const session = useDemoSession()
@@ -31,7 +31,7 @@ export default function ChatDemo() {
             setResetKey((k) => k + 1)
           }}
         >
-          {lang === 'hi' ? 'नए सिरे से शुरू करें' : 'Start over'}
+          {t(lang, 'ui.reset')}
         </Button>
         <span role="status" className="sg-note" data-testid="lot-status">
           {lot
