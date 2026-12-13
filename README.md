@@ -26,7 +26,7 @@ dashboard on the right, both on one live lot. Press `D` to show or hide the demo
 | `/chat`       | The farmer chat on its own      |
 | `/styleguide` | Design tokens and components    |
 
-Any other address shows a 404 page. There are no admin routes.
+Any other address returns a 404 page. There are no admin routes.
 
 ## Test
 
