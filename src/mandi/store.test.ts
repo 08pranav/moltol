@@ -29,7 +29,7 @@ test('a lot moves farm gate, spoke, hub, buyer in order', () => {
     lotId: id,
     buyer: 'Surat Mandi Co',
     price: 1950,
-    terms: 'today',
+    terms: { kind: 'today' },
     at: NOW,
   })
   const bidId = lot(s, id).bids[0].id
@@ -41,12 +41,26 @@ test('a lot moves farm gate, spoke, hub, buyer in order', () => {
 
 test('bids are refused before grading and after acceptance', () => {
   let s = seed(NOW)
-  s = reduce(s, { type: 'bid', lotId: 'L2', buyer: 'X', price: 2000, terms: 'today', at: NOW })
+  s = reduce(s, {
+    type: 'bid',
+    lotId: 'L2',
+    buyer: 'X',
+    price: 2000,
+    terms: { kind: 'today' },
+    at: NOW,
+  })
   expect(lot(s, 'L2').bids).toHaveLength(0)
 
   const top = topBid(lot(s, 'L1'))!
   s = reduce(s, { type: 'accept', lotId: 'L1', bidId: top.id })
-  s = reduce(s, { type: 'bid', lotId: 'L1', buyer: 'X', price: 2100, terms: 'today', at: NOW })
+  s = reduce(s, {
+    type: 'bid',
+    lotId: 'L1',
+    buyer: 'X',
+    price: 2100,
+    terms: { kind: 'today' },
+    at: NOW,
+  })
   expect(lot(s, 'L1').bids.some((b) => b.buyer === 'X')).toBe(false)
 })
 
@@ -57,7 +71,7 @@ test('a buyer has one live bid per lot and the list is sorted high to low', () =
     lotId: 'L1',
     buyer: 'Vashi Agro Traders',
     price: 2050,
-    terms: 'week',
+    terms: { kind: 'days', n: 7 },
     at: NOW,
   })
   const bids = sortedBids(lot(s, 'L1'))
@@ -71,4 +85,18 @@ test('a lot cannot be released before it is sold or skip the hub', () => {
   expect(lot(s, 'L3').stage).toBe('hub')
   s = reduce(s, { type: 'store', lotId: 'L2' })
   expect(lot(s, 'L2').stage).toBe('farm')
+})
+
+test('terms read in plain words and anything past a week is flagged as credit', async () => {
+  const { termsLabel, isRisky } = await import('./types')
+  expect(termsLabel({ kind: 'today' })).toBe('Pays today')
+  expect(termsLabel({ kind: 'weighin' })).toBe('Pays at weigh-in')
+  expect(termsLabel({ kind: 'days', n: 7 })).toBe('Pays in 7 days')
+  expect(termsLabel({ kind: 'days', n: 14 })).toBe('Pays in 2 weeks')
+  expect(
+    [{ kind: 'today' }, { kind: 'weighin' }, { kind: 'days', n: 7 }].some((t) =>
+      isRisky(t as never),
+    ),
+  ).toBe(false)
+  expect(isRisky({ kind: 'days', n: 14 })).toBe(true)
 })
