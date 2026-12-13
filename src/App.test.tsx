@@ -32,3 +32,13 @@ test.each(['/admin', '/api/secret', '/.env', '/chat/extra'])('%s is a 404', (pat
   expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Open the demo' }).getAttribute('href')).toBe('/')
 })
+
+test('the home page is the role sign-in and each role opens its own view', () => {
+  at('/')
+  const { unmount } = render(<App />)
+  expect(screen.getByText('Sign in and continue your work', { exact: false })).toBeTruthy()
+  unmount()
+  at('/spoke')
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'Waiting to be graded' })).toBeTruthy()
+})
