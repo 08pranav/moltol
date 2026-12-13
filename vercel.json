@@ -1,10 +1,19 @@
 {
-  "framework": "vite",
+  "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/chat/?", "destination": "/index.html" },
-    { "source": "/styleguide/?", "destination": "/index.html" },
-    { "source": "/preview/?", "destination": "/index.html" }
+    {
+      "source": "/chat/?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/styleguide/?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/preview/?",
+      "destination": "/index.html"
+    }
   ]
 }
