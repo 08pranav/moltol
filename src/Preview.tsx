@@ -3,6 +3,7 @@ import { ChatPhone, type ChatControl } from './channels/web/ChatPhone'
 import { useDemoSession } from './channels/web/useSession'
 import { Dashboard } from './dashboard/Dashboard'
 import { DemoPanel } from './demo/DemoPanel'
+import { Logo } from './ui'
 import { runDemo, type DemoStep } from './demo/runner'
 import type { Lang } from './i18n'
 import './Preview.css'
@@ -94,6 +95,7 @@ export default function Preview({ pace, speed, tickMs }: Props) {
       </section>
       <section aria-label="Buyer dashboard" className="pv__right">
         <header className="pv__title">
+          <Logo size={44} />
           <h1>Moltol</h1>
           <h2>Buyer dashboard</h2>
         </header>
