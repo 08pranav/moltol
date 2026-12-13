@@ -3,69 +3,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    {
-      "source": "/chat",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/chat/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/styleguide",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/styleguide/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/preview",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/preview/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/demo",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/demo/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/farmer",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/farmer/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/spoke",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/spoke/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/hub",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/hub/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/buyer",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/buyer/",
-      "destination": "/index.html"
-    }
+    { "source": "/chat", "destination": "/index.html" },
+    { "source": "/chat/", "destination": "/index.html" },
+    { "source": "/styleguide", "destination": "/index.html" },
+    { "source": "/styleguide/", "destination": "/index.html" },
+    { "source": "/preview", "destination": "/index.html" },
+    { "source": "/preview/", "destination": "/index.html" }
   ]
 }
