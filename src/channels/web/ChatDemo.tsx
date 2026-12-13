@@ -7,7 +7,7 @@ import { useDemoSession } from './useSession'
 
 /** The chat on its own page. Phase 4 wires the opened lot to the buyer board. */
 export default function ChatDemo() {
-  const [lang, setLang] = useState<Lang>('mr')
+  const [lang, setLang] = useState<Lang>('en')
   const [resetKey, setResetKey] = useState(0)
   const [lot, setLot] = useState<Lot | null>(null)
   const session = useDemoSession()

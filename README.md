@@ -79,3 +79,7 @@ demo needs no environment variables.
 
 The chats are a look-alike WhatsApp UI built for the demo. Nothing talks to Meta, no phone numbers
 are used, and no environment variables are needed.
+
+## Photo credits
+
+The crop photos in `public/photos` are real market photos from Wikimedia Commons (onion: Balablitz, CC BY-SA 3.0; tomato: Tom1cruz, CC0; potato: Timothy A. Gonsalves, CC BY-SA 4.0). Details in `public/photos/CREDITS.md`.

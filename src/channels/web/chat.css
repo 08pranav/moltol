@@ -288,7 +288,7 @@
   border-radius: 6px;
   line-height: 0;
 }
-.wa__photo svg {
+.wa__photo img {
   width: 100%;
   height: auto;
 }
@@ -419,7 +419,7 @@
   border-radius: 5px;
   line-height: 0;
 }
-.wa__thumb svg {
+.wa__thumb img {
   width: 100%;
   height: 100%;
 }
@@ -725,7 +725,7 @@
   border-radius: 6px;
   line-height: 0;
 }
-.wa__lotphoto svg {
+.wa__lotphoto img {
   width: 100%;
   height: auto;
 }
@@ -814,4 +814,16 @@
 }
 .phone--chat .phone__inner {
   position: relative;
+}
+
+.crop-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  background: #d9cdb8;
+}
+.wa__thumb .crop-photo {
+  height: 100%;
+  aspect-ratio: auto;
 }

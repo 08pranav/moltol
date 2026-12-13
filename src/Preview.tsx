@@ -24,7 +24,7 @@ interface Props {
 /** Farmer chat and buyer dashboard side by side on one live lot, with a hidden demo panel. */
 export default function Preview({ pace, speed, tickMs, buyer = 'phone' }: Props) {
   const session = useDemoSession({ speed, tickMs })
-  const [lang, setLang] = useState<Lang>('mr')
+  const [lang, setLang] = useState<Lang>('en')
   const [resetKey, setResetKey] = useState(0)
   const [panel, setPanel] = useState(false)
   const [running, setRunning] = useState(false)
