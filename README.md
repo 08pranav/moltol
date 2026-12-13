@@ -58,7 +58,9 @@ src/demo          demo panel and the scripted run
 src/data          seeded script for the competing buyers
 src/i18n          typed Hindi and English string table
 src/ui            shared components and design tokens
-api               serverless functions for the real WhatsApp adapter (not built yet)
+server            source of the WhatsApp webhook function (bundled into api/webhook.js)
+src/channels/whatsapp  the WhatsApp channel: signature check, Graph client, flow
+api               generated webhook function
 ```
 
 ## Architecture: two channels, one engine
@@ -68,8 +70,8 @@ extension, what the farmer may see (top bid only) and what buyers may see. The e
 the time as an argument and never touches the network, the clock or the UI.
 
 Two channels talk to it. The web chat in `src/channels/web` is the public demo and always
-works on its own. A real WhatsApp Cloud API adapter is planned for `api/`; it will call the
-same engine, so the rules cannot differ between channels. If the real channel is down, the
+works on its own. The real WhatsApp Cloud API adapter (`src/channels/whatsapp`) calls the
+same engine and the same conversation, so the rules cannot differ between channels. If the real channel is down, the
 web chat is the fallback.
 
 ## Deploy
@@ -78,14 +80,43 @@ Import the repo in Vercel. The framework is detected as Vite; `vercel.json` sets
 sends every path to the app, which shows its own 404. Pushing to `main` redeploys. The web
 demo needs no environment variables.
 
+## Real WhatsApp channel (optional)
+
+`api/webhook.js` is a serverless function that lets real phones use the same engine. It is
+built from `server/webhook.ts` by `npm run build:api` (part of `npm run build`). The web demo
+never depends on it. With `CHANNEL` unset the endpoint answers 404.
+
+How it behaves:
+
+- `GET /api/webhook` answers Meta's verification (`hub.mode`, `hub.verify_token`, `hub.challenge`).
+- `POST /api/webhook` checks `X-Hub-Signature-256` over the raw body with the app secret, replies
+  200 at once and handles the messages afterwards.
+- A farmer sends a photo, picks the crop with a button, then types a quantity. Yes / Wait are
+  reply buttons. The strings come from the same Hindi and English table as the web chat.
+- A buyer sends `JOIN onion` (or tomato, potato) to get alerts, and bids with the "Bid" button or
+  by typing `BID 1900`. `STOP` ends the alerts.
+- Only numbers in `ALLOWED_NUMBERS` get a reply. Phone numbers are masked in logs.
+- State is kept in Upstash Redis (add the integration from the Vercel Storage tab). Serverless
+  functions keep nothing in memory.
+- Serverless functions have no timers, so a bid window that has run out is closed the next time
+  any message arrives.
+
+Meta setup: in the WhatsApp product of your Meta app, set the callback URL to
+`https://<your-domain>/api/webhook` and the verify token to the value of `WA_VERIFY_TOKEN`,
+then subscribe to the `messages` field.
+
 ## Environment variables
 
-Only the real WhatsApp adapter will use these. Set them in the Vercel project settings, never
-in the repo. `.env.example` lists the names with empty values.
+Set these in the Vercel project settings, never in the repo. `.env.example` lists the names.
 
-| Name                       | Purpose                                |
-| -------------------------- | -------------------------------------- |
-| `WHATSAPP_ACCESS_TOKEN`    | Cloud API access token                 |
-| `WHATSAPP_PHONE_NUMBER_ID` | Sending phone number id                |
-| `WHATSAPP_VERIFY_TOKEN`    | Webhook verification string you choose |
-| `WHATSAPP_APP_SECRET`      | Checks webhook signatures              |
+| Name                                   | Purpose                                           |
+| -------------------------------------- | ------------------------------------------------- |
+| `CHANNEL`                              | Set to `whatsapp` to turn the adapter on          |
+| `WA_PHONE_NUMBER_ID`                   | Sending phone number id                           |
+| `WA_TOKEN`                             | Cloud API access token                            |
+| `WA_APP_SECRET`                        | Checks webhook signatures                         |
+| `WA_VERIFY_TOKEN`                      | Webhook verification string you choose            |
+| `ALLOWED_NUMBERS`                      | Comma-separated test numbers that may use the bot |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis, set by the Vercel integration      |
+| `WINDOW_MINUTES`                       | Optional. Bid window length, default 20           |
+| `WA_GRAPH_VERSION`                     | Optional. Graph API version, default `v27.0`      |
