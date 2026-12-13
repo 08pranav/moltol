@@ -1,11 +1,35 @@
-import ChatDemo from './channels/web/ChatDemo'
+import { lazy, Suspense } from 'react'
+import { NotFound } from './NotFound'
 import Preview from './Preview'
-import Styleguide from './Styleguide'
 
+const ChatDemo = lazy(() => import('./channels/web/ChatDemo'))
+const Styleguide = lazy(() => import('./Styleguide'))
+
+function Loading() {
+  return (
+    <main className="status-page" role="status" aria-live="polite">
+      <p>Loading…</p>
+    </main>
+  )
+}
+
+/** The public link is view-only: the demo, the chat on its own and the style guide. Nothing else. */
 export default function App() {
-  const path = window.location.pathname
-  if (path.startsWith('/styleguide')) return <Styleguide />
-  if (path.startsWith('/preview')) return <Preview />
-  if (path.startsWith('/chat')) return <ChatDemo />
-  return <Preview />
+  const path = window.location.pathname.replace(/\/+$/, '') || '/'
+  if (path === '/' || path === '/preview') return <Preview />
+  if (path === '/chat') {
+    return (
+      <Suspense fallback={<Loading />}>
+        <ChatDemo />
+      </Suspense>
+    )
+  }
+  if (path === '/styleguide') {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Styleguide />
+      </Suspense>
+    )
+  }
+  return <NotFound />
 }

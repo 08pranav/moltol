@@ -133,3 +133,22 @@ a {
     animation: none !important;
   }
 }
+
+/* loading and 404 pages */
+.status-page {
+  display: grid;
+  gap: var(--s-3);
+  justify-items: center;
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: var(--s-8, 5rem) var(--s-5);
+  text-align: center;
+}
+.status-page p {
+  margin: 0;
+  color: var(--muted);
+}
+.status-page a {
+  color: var(--onion);
+  font-weight: 600;
+}
