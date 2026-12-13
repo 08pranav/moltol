@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import type { Crop, Lot } from '../../engine'
+import { DEMO_HUB, farmerView, type Crop, type Lot } from '../../engine'
 import { t, type Lang, type MessageKey, type Vars } from '../../i18n'
 import { PhoneFrame } from '../../ui'
 import {
@@ -13,7 +13,10 @@ import {
 } from './conversation'
 import { CropPhoto } from './CropPhoto'
 import { PHOTO_CHOICES, cropAltKey } from './intake'
+import { DemoSession } from './session'
+import { useSessionLot } from './useSession'
 import { Ticks, type TickStatus } from './Ticks'
+import { formatInr } from '../../ui'
 import './chat.css'
 
 interface Message {
@@ -32,8 +35,10 @@ interface Props {
   onLotOpened?: (lot: Lot) => void
   /** Multiplies every delay. 0 makes the bot answer at once (tests). */
   pace?: number
-  /** Engine time in ms */
+  /** Wall time in ms, used for the time shown on each message */
   clock?: () => number
+  /** The lot shared with the buyer dashboard. Without one the chat keeps its own. */
+  session?: DemoSession
 }
 
 let tokenSeq = 0
@@ -56,7 +61,51 @@ function clockTime(ms: number) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = Date.now }: Props) {
+function LiveBid({ lang, lot, session }: { lang: Lang; lot: Lot | null; session: DemoSession }) {
+  const view = lot ? farmerView(lot, session.buyers) : null
+  const top = view?.topBid ?? null
+  const closed = view !== null && view.status === 'closed'
+  const below = lot !== null && top !== null && top < lot.reservePrice
+  return (
+    <div className="wa__live" data-testid="live-bid" aria-live="polite">
+      <span className="wa__live-title">{t(lang, 'bid.title')}</span>
+      {top === null ? (
+        <span className="wa__live-none">{t(lang, 'bid.none')}</span>
+      ) : (
+        <>
+          <span
+            className="wa__live-amount"
+            aria-label={t(lang, 'bid.sr', { amount: formatInr(top) })}
+          >
+            ₹{formatInr(top)}
+          </span>
+          <span className="wa__live-unit">{t(lang, 'bid.perQuintal')}</span>
+          {view && view.topBuyerBadges.length > 0 && (
+            <span className="wa__live-badge">{t(lang, 'bid.verified')}</span>
+          )}
+          {below && !closed && <span className="wa__live-note">{t(lang, 'bid.belowReserve')}</span>}
+        </>
+      )}
+      {closed && (
+        <span className="wa__live-state">
+          {t(lang, view?.outcome === 'sold' ? 'bid.sold' : 'bid.closed')}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export function ChatPhone({
+  lang,
+  onLangChange,
+  onLotOpened,
+  pace = 1,
+  clock = Date.now,
+  session: shared,
+}: Props) {
+  const [own] = useState(() => shared ?? new DemoSession({ script: false }))
+  const session = shared ?? own
+  const lot = useSessionLot(session)
   const [messages, setMessages] = useState<Message[]>([])
   const [conv, setConv] = useState<ConvState>(START)
   const [typing, setTyping] = useState(false)
@@ -125,11 +174,24 @@ export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = D
 
   const showReplies = !busy && !typing
 
+  // the window ended with nobody saying yes: tell the farmer
+  const closedOutcome = lot?.status === 'closed' ? lot.outcome : null
+  useEffect(() => {
+    if (!closedOutcome || busy || convRef.current.step !== 'bidding') return
+    const token = runToken.current
+    void sleep(0).then(() => {
+      if (token !== runToken.current || convRef.current.step !== 'bidding') return
+      setConv((c) => ({ ...c, step: 'closed' }))
+      void say([{ key: closedOutcome === 'no-bids' ? 'bot.noBidsClosed' : 'bot.expired' }], token)
+    })
+  }, [closedOutcome, busy, say, sleep])
+
   // keep the newest message in view, also when the reply buttons change the log's height
+  const bidCount = lot?.bids.length ?? 0
   useEffect(() => {
     const el = log.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [messages, typing, showReplies, conv.step])
+  }, [messages, typing, showReplies, conv.step, bidCount, lot?.status])
 
   // after the bot finishes, put the keyboard where the next answer goes
   useEffect(() => {
@@ -144,7 +206,12 @@ export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = D
       interacted.current = true
       const token = runToken.current
       const now = clock()
-      const step = handle(convRef.current, event, { now, lotId: `lot-${lotCount.current}` })
+      const step = handle(convRef.current, event, {
+        now: session.now(),
+        lotId: `lot-${lotCount.current}`,
+        lot: session.getLot(),
+        hubName: DEMO_HUB.name,
+      })
       const id = push({ from: 'user', at: now, user: step.user, status: 'sent' })
       setConv(step.state)
       setDraft('')
@@ -157,11 +224,13 @@ export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = D
 
       if (step.lot) {
         lotCount.current += 1
+        session.openLot(step.lot)
         lotOpened.current?.(step.lot)
       }
+      if (step.update) session.adopt(step.update)
       void sleep(900).then(() => token === runToken.current && void say(step.bot, token))
     },
-    [busy, clock, push, say, sleep],
+    [busy, clock, push, say, session, sleep],
   )
 
   const submit = (e: FormEvent) => {
@@ -209,7 +278,8 @@ export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = D
           </div>
           {messages.map((m) => (
             <div key={m.id} className={`wa__msg wa__msg--${m.from}`}>
-              {m.bot && <p className="wa__text">{botText(lang, m.bot)}</p>}
+              {m.bot && !m.bot.live && <p className="wa__text">{botText(lang, m.bot)}</p>}
+              {m.bot?.live && <LiveBid lang={lang} lot={lot} session={session} />}
               {m.user?.kind === 'typed' && <p className="wa__text">{m.user.text}</p>}
               {m.user?.kind === 'quick' && <p className="wa__text">{t(lang, m.user.key)}</p>}
               {m.user?.kind === 'photo' && (
@@ -254,7 +324,7 @@ export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = D
             ))}
           </div>
         )}
-        {showReplies && conv.step === 'confirm' && (
+        {showReplies && (conv.step === 'confirm' || conv.step === 'bidding') && (
           <div className="wa__replies" role="group" aria-label={t(lang, 'ui.quickReplies')}>
             <button
               type="button"

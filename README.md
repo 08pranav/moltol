@@ -22,7 +22,9 @@ npm install
 npm run dev
 ```
 
-Pages: `/chat` (farmer chat), `/preview` (chat and buyer board), `/styleguide`.
+Pages: `/preview` (farmer chat and buyer dashboard on one live lot, the demo screen), `/chat` (chat alone), `/styleguide`.
+
+The demo plays a 20 minute bid window in 90 seconds. Competing buyers follow a seeded script (`src/data/script.ts`), so every run is identical.
 
 Other scripts: `npm run build`, `npm test`, `npm run lint`, `npm run format`.
 
