@@ -52,7 +52,7 @@ describe('chat and dashboard share one lot', () => {
     const button = await screen.findByTestId('bid-button')
     const t0 = performance.now()
     await user.click(button)
-    await waitFor(() => expect(within(live).getByText('₹1,840')).toBeTruthy(), {
+    await waitFor(() => expect(within(live).getAllByText('₹1,840').length).toBeGreaterThan(0), {
       timeout: 1000,
     })
     expect(performance.now() - t0).toBeLessThan(1000)
@@ -83,18 +83,57 @@ describe('chat and dashboard share one lot', () => {
     expect(screen.queryByTestId('bid-button')).toBeNull()
   })
 
-  test('the farmer sees the top bid only, never other bidders', async () => {
+  test('the farmer sees every bid with total and terms, and never the reserve', async () => {
     const user = userEvent.setup()
     const session = new DemoSession({ script: false })
     render(<Both session={session} />)
     await postLot(user)
     act(() => {
-      session.bid('buyer-101', 1900)
-      session.bid('buyer-102', 1950)
+      session.bid('buyer-101', 1900, { kind: 'today' })
+      session.bid('buyer-102', 1950, { kind: 'days', n: 30 })
     })
     const live = screen.getByTestId('live-bid')
-    await within(live).findByText('₹1,950')
-    expect(within(live).queryByText('₹1,900')).toBeNull()
-    expect(live.textContent).not.toMatch(/B-10\d|H-10\d|Mandi/)
+    await within(live).findByText('₹1,950', { selector: '.wa__live-amount' })
+    const rows = within(live).getAllByTestId('bid-row')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toMatch(/₹1,950/)
+    expect(rows[0].textContent).toMatch(/B-102/)
+    expect(rows[1].textContent).toMatch(/₹1,900/)
+    expect(rows[1].textContent).toMatch(/B-101/)
+    expect(live.textContent).not.toMatch(/Mandi|reserve/i)
+  })
+
+  test('selling to a lower bid with better terms sells to that bid', async () => {
+    const user = userEvent.setup()
+    const session = new DemoSession({ script: false })
+    render(<Both session={session} />)
+    await postLot(user)
+    act(() => {
+      session.bid('buyer-101', 2000, { kind: 'today' })
+      session.bid('buyer-102', 2050, { kind: 'days', n: 30 })
+    })
+    const live = screen.getByTestId('live-bid')
+    await within(live).findByText('₹2,050', { selector: '.wa__live-amount' })
+    const rows = within(live).getAllByTestId('bid-row')
+    await user.click(within(rows[1]).getByRole('button', { name: /Sell to this bid|इसे बेचें/ }))
+    await waitFor(() => expect(session.getLot()?.sale).toMatchObject({ amount: 2000 }))
+    expect(session.getLot()?.sale?.terms).toEqual({ kind: 'today' })
+  })
+
+  test('a credit bid asks for a confirmation with the risk before it sells', async () => {
+    const user = userEvent.setup()
+    const session = new DemoSession({ script: false })
+    render(<Both session={session} />)
+    await postLot(user)
+    act(() => {
+      session.bid('buyer-101', 2000, { kind: 'days', n: 30 })
+    })
+    const live = screen.getByTestId('live-bid')
+    await within(live).findByTestId('bid-row')
+    await user.click(within(live).getByRole('button', { name: /Sell to this bid|इसे बेचें/ }))
+    expect(within(live).getByRole('alert').textContent).toMatch(/30/)
+    expect(session.getLot()?.sale).toBeNull()
+    await user.click(within(live).getByRole('button', { name: /Confirm sale|बिक्री पक्की करें/ }))
+    await waitFor(() => expect(session.getLot()?.sale?.terms).toEqual({ kind: 'days', n: 30 }))
   })
 })

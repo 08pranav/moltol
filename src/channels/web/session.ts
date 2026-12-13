@@ -12,9 +12,16 @@ import {
   type Buyer,
   type DemoClock,
   type Lot,
+  type PayTerm,
   type Result,
 } from '../../engine'
-import { DEFAULT_SEED, buildScript, scriptedAmount, type ScriptedBid } from '../../data/script'
+import {
+  DEFAULT_SEED,
+  buildScript,
+  scriptedAmount,
+  scriptedTerms,
+  type ScriptedBid,
+} from '../../data/script'
 
 /** The person using the buyer dashboard */
 export const YOU: Buyer = {
@@ -127,9 +134,9 @@ export class DemoSession {
   }
 
   /** A bid from the dashboard (or anyone). Listeners hear about it before this returns. */
-  bid(buyerId: string, amount: number): Result {
+  bid(buyerId: string, amount: number, terms?: PayTerm): Result {
     if (!this.lot) return { ok: false, reason: 'not-open', lot: null }
-    const r = placeBid(this.lot, buyerId, amount, this.now())
+    const r = placeBid(this.lot, buyerId, amount, this.now(), terms)
     this.commit(r.lot)
     return r
   }
@@ -182,7 +189,7 @@ export class DemoSession {
       let idx = sb.buyerIndex % pool.length
       if (top && pool[idx].id === top.buyerId) idx = (idx + 1) % pool.length
       const amount = scriptedAmount(this.lot, sb, DEMO_MANDI.pricePerQuintal[this.lot.crop])
-      const r = placeBid(this.lot, pool[idx].id, amount, at)
+      const r = placeBid(this.lot, pool[idx].id, amount, at, scriptedTerms(this.cursor + idx))
       if (r.ok) this.commit(r.lot)
     }
   }

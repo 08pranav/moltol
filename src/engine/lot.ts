@@ -1,5 +1,6 @@
 import { DEFAULT_RULES } from './rules'
 import { CROPS } from './types'
+import { DEFAULT_TERMS, isPayTerm, type PayTerm } from './terms'
 import type { Bid, Lot, LotInput, Result, Sale } from './types'
 
 const isPositiveInt = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0
@@ -60,12 +61,11 @@ export function nextMinBid(lot: Lot): number {
   return top ? top.amount + lot.rules.minStep : lot.rules.minStep
 }
 
-/** Best bid from someone other than the top bidder. Bids only ever rise, so scan back. */
-export function fallbackBid(lot: Lot): Bid | null {
-  const top = topBid(lot)
-  if (!top) return null
-  for (let i = lot.bids.length - 2; i >= 0; i--) {
-    if (lot.bids[i].buyerId !== top.buyerId) return lot.bids[i]
+/** Best bid from someone other than the chosen bidder. Bids only ever rise, so scan back. */
+export function fallbackBid(lot: Lot, chosen: Bid | null = topBid(lot)): Bid | null {
+  if (!chosen) return null
+  for (let i = lot.bids.length - 1; i >= 0; i--) {
+    if (lot.bids[i].buyerId !== chosen.buyerId) return lot.bids[i]
   }
   return null
 }
@@ -81,11 +81,18 @@ export function tick(lot: Lot, now: number): Lot {
   }
 }
 
-export function placeBid(lot: Lot, buyerId: string, amount: number, now: number): Result {
+export function placeBid(
+  lot: Lot,
+  buyerId: string,
+  amount: number,
+  now: number,
+  terms: PayTerm = DEFAULT_TERMS,
+): Result {
   const current = tick(lot, now)
   if (current.status === 'intake') return { ok: false, reason: 'not-open', lot: current }
   if (current.status === 'closed') return { ok: false, reason: 'lot-closed', lot: current }
   if (!isPositiveInt(amount)) return { ok: false, reason: 'invalid-amount', lot: current }
+  if (!isPayTerm(terms)) return { ok: false, reason: 'invalid-terms', lot: current }
 
   const top = topBid(current)
   if (top && top.buyerId === buyerId) {
@@ -98,6 +105,7 @@ export function placeBid(lot: Lot, buyerId: string, amount: number, now: number)
     buyerId,
     amount,
     placedAt: now,
+    terms,
   }
   const late = (current.closesAt as number) - now <= current.rules.extensionWindowMs
   return {
@@ -111,23 +119,25 @@ export function placeBid(lot: Lot, buyerId: string, amount: number, now: number)
   }
 }
 
-/** The farmer said yes. Sells to the top bid only if it meets the reserve. */
-export function farmerAccept(lot: Lot, now: number): Result {
+/** The farmer said yes. Sells to the chosen bid (the top one by default) only if it meets the reserve. */
+export function farmerAccept(lot: Lot, now: number, bidId?: string): Result {
   const current = tick(lot, now)
   if (current.status === 'intake') return { ok: false, reason: 'not-open', lot: current }
   if (current.status === 'closed') return { ok: false, reason: 'lot-closed', lot: current }
 
-  const top = topBid(current)
-  if (!top) return { ok: false, reason: 'no-bids', lot: current }
+  if (!current.bids.length) return { ok: false, reason: 'no-bids', lot: current }
+  const top = bidId === undefined ? topBid(current) : current.bids.find((b) => b.id === bidId)
+  if (!top) return { ok: false, reason: 'no-such-bid', lot: current }
   if (top.amount < current.reservePrice) {
     return { ok: false, reason: 'reserve-not-met', lot: current }
   }
 
-  const fb = fallbackBid(current)
+  const fb = fallbackBid(current, top)
   const sale: Sale = {
     buyerId: top.buyerId,
     amount: top.amount,
     at: now,
+    terms: top.terms,
     fallback: fb
       ? {
           buyerId: fb.buyerId,

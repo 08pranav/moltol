@@ -82,7 +82,7 @@ describe('scripted demo', () => {
     expect(within(card).getByText('Demo Hub N-2')).toBeTruthy()
     expect(within(card).getByText('कल सुबह 7:00 से 9:00')).toBeTruthy()
     expect(within(card).getByText('(demo data)')).toBeTruthy()
-    expect(within(card).getByText('हब पर तौल होते ही भुगतान जारी होगा।')).toBeTruthy()
+    expect(within(card).getByText('भुगतान')).toBeTruthy()
     expect(screen.getByText(/^Sold at ₹/)).toBeTruthy()
   }, 60_000)
 })

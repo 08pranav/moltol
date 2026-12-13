@@ -92,6 +92,23 @@ const hi = {
   'bid.closed': 'बंद',
   'bid.sold': 'बिक गया',
   'bid.sr': 'सबसे ऊँची बोली ₹{amount} प्रति क्विंटल',
+  'term.today': 'आज ही भुगतान',
+  'term.weighin': 'तौल पर भुगतान',
+  'term.days': '{n} दिन में भुगतान',
+  'term.weeks': '{n} हफ्ते में भुगतान',
+  'term.credit': 'उधार',
+  'bids.title': 'सभी बोलियाँ',
+  'bids.total': 'कुल ₹{total}',
+  'bids.highest': 'सबसे ऊँची',
+  'bids.sell': 'इसे बेचें',
+  'bids.confirm': 'बिक्री पक्की करें',
+  'bids.back': 'वापस',
+  'bids.creditWarn': 'उधार का जोखिम: भुगतान {n} दिन बाद मिलेगा। देर या न मिलने का जोखिम आपका है।',
+  'bids.minAgo': '{m} मिनट पहले',
+  'bids.now': 'अभी',
+  'bids.none': 'अभी कोई बोली नहीं।',
+  'card.terms': 'भुगतान',
+  'ui.sellBid': '₹{amount} पर बेचें',
 } as const
 
 export type MessageKey = keyof typeof hi
@@ -186,6 +203,24 @@ const en: Record<MessageKey, string> = {
   'bid.closed': 'Closed',
   'bid.sold': 'Sold',
   'bid.sr': 'Top bid ₹{amount} per quintal',
+  'term.today': 'Pays today',
+  'term.weighin': 'Pays at weigh-in',
+  'term.days': 'Pays in {n} days',
+  'term.weeks': 'Pays in {n} weeks',
+  'term.credit': 'Credit',
+  'bids.title': 'All bids',
+  'bids.total': 'Total ₹{total}',
+  'bids.highest': 'Highest',
+  'bids.sell': 'Sell to this bid',
+  'bids.confirm': 'Confirm sale',
+  'bids.back': 'Back',
+  'bids.creditWarn':
+    'Credit risk: you are paid after {n} days and carry the risk of late or no payment.',
+  'bids.minAgo': '{m} min ago',
+  'bids.now': 'just now',
+  'bids.none': 'No bids yet.',
+  'card.terms': 'Payment',
+  'ui.sellBid': 'Sell at ₹{amount}',
 }
 
 export const strings: Record<Lang, Record<MessageKey, string>> = { hi, en }

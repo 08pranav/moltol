@@ -17,12 +17,15 @@ export type UserEvent =
   | { type: 'photo'; crop: Crop }
   | { type: 'text'; text: string }
   | { type: 'quick'; id: 'yes' | 'wait' }
+  /** The farmer picked one bid from the list */
+  | { type: 'accept'; bidId: string }
 
 /** What the farmer's own bubble shows */
 export type UserBody =
   | { kind: 'photo'; crop: Crop }
   | { kind: 'typed'; text: string }
   | { kind: 'quick'; key: MessageKey }
+  | { kind: 'accept'; amount: number }
 
 /**
  * A bot line is a key plus values, so the chat can be re-rendered in the other language.
@@ -84,7 +87,10 @@ function normalise(text: string): string {
     .trim()
 }
 
-function userBody(event: UserEvent): UserBody {
+function userBody(event: UserEvent, lot?: Lot | null): UserBody {
+  if (event.type === 'accept') {
+    return { kind: 'accept', amount: lot?.bids.find((b) => b.id === event.bidId)?.amount ?? 0 }
+  }
   if (event.type === 'photo') return { kind: 'photo', crop: event.crop }
   if (event.type === 'text') return { kind: 'typed', text: event.text.trim() }
   return { kind: 'quick', key: event.id === 'yes' ? 'ui.yes' : 'ui.wait' }
@@ -107,7 +113,7 @@ export function intro(): BotLine[] {
 
 /** One farmer action in, the next state and the bot's reply lines out. Pure. */
 export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ {
-  const user = userBody(event)
+  const user = userBody(event, ctx.lot)
   const stay = (bot: BotLine[]): Step_ => ({ state, user, bot })
 
   switch (state.step) {
@@ -190,12 +196,12 @@ export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ 
     }
 
     case 'bidding': {
-      const choice = confirmChoice(event)
+      const choice = event.type === 'accept' ? 'yes' : confirmChoice(event)
       if (choice === 'wait') return stay([{ key: 'bot.keepWaiting' }])
       if (choice !== 'yes') return stay([{ key: 'bot.alreadyPosted' }])
       if (!ctx.lot) return stay([{ key: 'bot.noBidsYet' }])
 
-      const r = farmerAccept(ctx.lot, ctx.now)
+      const r = farmerAccept(ctx.lot, ctx.now, event.type === 'accept' ? event.bidId : undefined)
       if (r.ok && r.lot.sale) {
         return {
           state: { ...state, step: 'sold' },
@@ -212,6 +218,7 @@ export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ 
       }
       if (!r.ok && r.reason === 'reserve-not-met') return stay([{ key: 'bot.reserveNotMet' }])
       if (!r.ok && r.reason === 'no-bids') return stay([{ key: 'bot.noBidsYet' }])
+      if (!r.ok && r.reason === 'no-such-bid') return stay([{ key: 'bot.error' }])
       return { state: { ...state, step: 'closed' }, user, bot: [{ key: 'bot.closedAlready' }] }
     }
 

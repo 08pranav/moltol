@@ -1,4 +1,17 @@
-import { dashboardView, DEMO_HUB, DEMO_MANDI, vsMandi, type Lot } from '../engine'
+import { useState } from 'react'
+import {
+  DEFAULT_TERMS,
+  DEMO_HUB,
+  DEMO_MANDI,
+  TERM_OPTIONS,
+  dashboardView,
+  isCredit,
+  termKey,
+  vsMandi,
+  type Lot,
+  type PayTerm,
+} from '../engine'
+import { termText } from '../i18n'
 import { Button, Chip, formatInr } from '../ui'
 import { bidOffer } from '../data/script'
 import { CropPhoto } from '../channels/web/CropPhoto'
@@ -32,7 +45,8 @@ function Live({ lot, session, now }: { lot: Lot; session: DemoSession; now: numb
   const delta = view.topBid !== null ? vsMandi(view.topBid, lot.crop).percent : null
 
   const offer = bidOffer(lot, mandi)
-  const bid = () => session.bid(YOU.id, offer)
+  const [terms, setTerms] = useState<PayTerm>(DEFAULT_TERMS)
+  const bid = () => session.bid(YOU.id, offer, terms)
 
   return (
     <section className="dash" aria-label="Lot">
@@ -69,9 +83,27 @@ function Live({ lot, session, now }: { lot: Lot; session: DemoSession; now: numb
 
       <div className="dash__action">
         {open ? (
-          <Button variant="primary" size="lg" block onClick={bid} data-testid="bid-button">
-            Bid ₹{formatInr(offer)}
-          </Button>
+          <>
+            <label className="dash__terms">
+              <span>Payment</span>
+              <select
+                value={termKey(terms)}
+                onChange={(e) =>
+                  setTerms(TERM_OPTIONS.find((o) => termKey(o) === e.target.value) ?? DEFAULT_TERMS)
+                }
+              >
+                {TERM_OPTIONS.map((o) => (
+                  <option key={termKey(o)} value={termKey(o)}>
+                    {isCredit(o) ? '⚠ ' : ''}
+                    {termText('en', o)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="primary" size="lg" block onClick={bid} data-testid="bid-button">
+              Bid ₹{formatInr(offer)}
+            </Button>
+          </>
         ) : (
           <p className="dash__outcome" role="status">
             {lot.outcome === 'sold' && lot.sale
@@ -108,6 +140,10 @@ function Live({ lot, session, now }: { lot: Lot; session: DemoSession; now: numb
               <span className="dash__who">
                 {b.alias}
                 {b.badges.includes('verified') && <span className="dash__ver"> verified</span>}
+              </span>
+              <span className={`dash__term${isCredit(b.terms) ? ' is-credit' : ''}`}>
+                {isCredit(b.terms) ? '⚠ ' : ''}
+                {termText('en', b.terms)}
               </span>
               {i === 0 && <span className="dash__toptag">Top bid</span>}
             </li>
