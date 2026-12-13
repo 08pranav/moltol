@@ -1,7 +1,25 @@
 /* WhatsApp look: its own greens, bubbles, tails, reply buttons and composer. */
+/* A real phone is about 9:19.5. Height follows the screen; width follows the ratio. */
+.phone.phone--chat {
+  display: flex;
+  width: auto;
+  max-width: none;
+  height: var(--phone-h, 700px);
+  aspect-ratio: 9 / 19.5;
+  box-sizing: border-box;
+  min-width: 0;
+}
 .phone--chat .phone__inner {
-  height: 600px;
+  flex: 1;
+  min-width: 0;
+  border-radius: 32px;
   background: #efeae2;
+}
+@media (max-width: 860px) {
+  .phone.phone--chat {
+    width: min(100%, 380px);
+    height: auto;
+  }
 }
 
 .wa {
