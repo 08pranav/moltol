@@ -7,14 +7,5 @@ export default function App() {
   if (path.startsWith('/styleguide')) return <Styleguide />
   if (path.startsWith('/preview')) return <Preview />
   if (path.startsWith('/chat')) return <ChatDemo />
-  return (
-    <main style={{ padding: '2rem' }}>
-      <h1>Moltol</h1>
-      <p>One photo, one quantity, live bids. Demo data only.</p>
-      <p>
-        <a href="/chat">Farmer chat</a> · <a href="/preview">Both screens</a> ·{' '}
-        <a href="/styleguide">Style guide</a>
-      </p>
-    </main>
-  )
+  return <Preview />
 }
