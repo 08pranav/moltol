@@ -90,7 +90,9 @@ function Live({ lot, session, now }: { lot: Lot; session: DemoSession; now: numb
         {delta !== null && (
           <span className="dash__vs">
             {' '}
-            Top bid is {Math.abs(delta)}% {delta >= 0 ? 'above' : 'below'} it.
+            {delta === 0
+              ? 'Top bid matches it.'
+              : `Top bid is ${Math.abs(delta)}% ${delta > 0 ? 'above' : 'below'} it.`}
           </span>
         )}
       </p>
