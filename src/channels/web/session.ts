@@ -45,7 +45,7 @@ type Listener = () => void
  */
 export class DemoSession {
   readonly buyers: Buyer[] = [...DEMO_BUYERS, YOU]
-  readonly speed: number
+  speed: number
 
   private clock: DemoClock
   private lot: Lot | null = null
@@ -69,6 +69,14 @@ export class DemoSession {
     this.speed = this.opts.speed
     this.clock = createClock(this.speed, this.realNow())
     this.lastNow = this.now()
+  }
+
+  /** Change the speed without a jump in engine time. */
+  setSpeed(speed: number): void {
+    const at = this.now()
+    this.clock = createClock(speed, this.realNow(), at)
+    this.speed = speed
+    this.emit()
   }
 
   /** Engine time in ms */

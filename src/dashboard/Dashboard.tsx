@@ -1,6 +1,6 @@
 import { dashboardView, DEMO_HUB, DEMO_MANDI, vsMandi, type Lot } from '../engine'
 import { Button, Chip, formatInr } from '../ui'
-import { openingBid } from '../data/script'
+import { bidOffer } from '../data/script'
 import { CropPhoto } from '../channels/web/CropPhoto'
 import { YOU, type DemoSession } from '../channels/web/session'
 import { useEngineNow, useSessionLot } from '../channels/web/useSession'
@@ -31,8 +31,7 @@ function Live({ lot, session, now }: { lot: Lot; session: DemoSession; now: numb
   const yourTop = view.bids[0] && lot.bids[lot.bids.length - 1].buyerId === YOU.id
   const delta = view.topBid !== null ? vsMandi(view.topBid, lot.crop).percent : null
 
-  // the first bid opens near the mandi price; after that, one step over the top
-  const offer = lot.bids.length === 0 ? openingBid(mandi, lot.rules.minStep) : view.nextMinBid
+  const offer = bidOffer(lot, mandi)
   const bid = () => session.bid(YOU.id, offer)
 
   return (

@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { DEMO_HUB, farmerView, type Crop, type Lot } from '../../engine'
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from 'react'
+import { DEMO_HUB, DEMO_MANDI, farmerView, vsMandi, type Crop, type Lot } from '../../engine'
 import { t, type Lang, type MessageKey, type Vars } from '../../i18n'
 import { PhoneFrame } from '../../ui'
 import {
@@ -39,6 +47,17 @@ interface Props {
   clock?: () => number
   /** The lot shared with the buyer dashboard. Without one the chat keeps its own. */
   session?: DemoSession
+  /** Lets a scripted demo drive the chat the way a person would */
+  control?: RefObject<ChatControl | null>
+}
+
+export interface ChatControl {
+  /** True when the bot is done and the farmer can answer */
+  ready: () => boolean
+  photo: (crop: Crop) => void
+  /** Types into the box one key at a time, then sends */
+  type: (text: string, keyMs?: number) => Promise<void>
+  yes: () => void
 }
 
 let tokenSeq = 0
@@ -59,6 +78,37 @@ function botText(lang: Lang, line: BotLine) {
 function clockTime(ms: number) {
   const d = new Date(ms)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function SaleCard({ lang, lot }: { lang: Lang; lot: Lot | null }) {
+  if (!lot || !lot.sale) return null
+  const mandi = vsMandi(lot.sale.amount, lot.crop, DEMO_MANDI)
+  const pct = Math.abs(mandi.percent)
+  const compare =
+    mandi.delta === 0
+      ? t(lang, 'card.same')
+      : t(lang, mandi.delta > 0 ? 'card.above' : 'card.below', { pct })
+  return (
+    <div className="wa__card" data-testid="sale-card">
+      <strong className="wa__card-title">{t(lang, 'card.title')}</strong>
+      <dl>
+        <dt>{t(lang, 'card.price')}</dt>
+        <dd className="wa__card-num">₹{formatInr(lot.sale.amount)}</dd>
+        <dt>{t(lang, 'card.hub')}</dt>
+        <dd>{DEMO_HUB.name}</dd>
+        <dt>{t(lang, 'card.pickup')}</dt>
+        <dd>{t(lang, 'card.slot')}</dd>
+        <dt>{t(lang, 'card.mandi')}</dt>
+        <dd>
+          <span className="wa__card-num">₹{formatInr(mandi.reference)}</span>{' '}
+          <span className="wa__card-demo">{t(lang, 'card.demo')}</span>
+          <br />
+          {compare}
+        </dd>
+      </dl>
+      <p className="wa__card-pay">{t(lang, 'card.payment')}</p>
+    </div>
+  )
 }
 
 function LiveBid({ lang, lot, session }: { lang: Lang; lot: Lot | null; session: DemoSession }) {
@@ -102,6 +152,7 @@ export function ChatPhone({
   pace = 1,
   clock = Date.now,
   session: shared,
+  control,
 }: Props) {
   const [own] = useState(() => shared ?? new DemoSession({ script: false }))
   const session = shared ?? own
@@ -117,6 +168,7 @@ export function ChatPhone({
   const runToken = useRef(0)
   const timers = useRef<number[]>([])
   const interacted = useRef(false)
+  const busyRef = useRef(true)
   const screen = useRef<HTMLDivElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -204,6 +256,7 @@ export function ChatPhone({
     (event: UserEvent) => {
       if (busy) return
       interacted.current = true
+      busyRef.current = true
       const token = runToken.current
       const now = clock()
       const step = handle(convRef.current, event, {
@@ -231,6 +284,29 @@ export function ChatPhone({
       void sleep(900).then(() => token === runToken.current && void say(step.bot, token))
     },
     [busy, clock, push, say, session, sleep],
+  )
+
+  const actRef = useRef(act)
+  useEffect(() => {
+    actRef.current = act
+    busyRef.current = busy || typing
+  })
+  useImperativeHandle(
+    control,
+    () => ({
+      ready: () => !busyRef.current,
+      photo: (crop) => actRef.current({ type: 'photo', crop }),
+      yes: () => actRef.current({ type: 'quick', id: 'yes' }),
+      type: async (text, keyMs = 90) => {
+        for (let i = 1; i <= text.length; i++) {
+          setDraft(text.slice(0, i))
+          await new Promise((r) => setTimeout(r, keyMs))
+        }
+        await new Promise((r) => setTimeout(r, 350))
+        actRef.current({ type: 'text', text })
+      },
+    }),
+    [],
   )
 
   const submit = (e: FormEvent) => {
@@ -278,8 +354,11 @@ export function ChatPhone({
           </div>
           {messages.map((m) => (
             <div key={m.id} className={`wa__msg wa__msg--${m.from}`}>
-              {m.bot && !m.bot.live && <p className="wa__text">{botText(lang, m.bot)}</p>}
+              {m.bot && !m.bot.live && !m.bot.card && (
+                <p className="wa__text">{botText(lang, m.bot)}</p>
+              )}
               {m.bot?.live && <LiveBid lang={lang} lot={lot} session={session} />}
+              {m.bot?.card && <SaleCard lang={lang} lot={lot} />}
               {m.user?.kind === 'typed' && <p className="wa__text">{m.user.text}</p>}
               {m.user?.kind === 'quick' && <p className="wa__text">{t(lang, m.user.key)}</p>}
               {m.user?.kind === 'photo' && (

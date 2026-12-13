@@ -69,3 +69,9 @@ export function scriptedAmount(lot: Lot, bid: ScriptedBid, mandiPrice: number): 
     ? top.amount + bid.steps * lot.rules.minStep
     : openingBid(mandiPrice, lot.rules.minStep)
 }
+
+/** What the one-tap "Bid" button offers: an opening bid, then one step over the top. */
+export function bidOffer(lot: Lot, mandiPrice: number): number {
+  const top = topBid(lot)
+  return top ? top.amount + lot.rules.minStep : openingBid(mandiPrice, lot.rules.minStep)
+}
