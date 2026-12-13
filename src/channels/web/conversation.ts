@@ -33,6 +33,8 @@ export interface BotLine {
   vars?: Vars
   /** Render as the live top-bid card instead of text */
   live?: boolean
+  /** Render as the sale confirmation card */
+  card?: boolean
 }
 
 export interface Context {
@@ -198,6 +200,7 @@ export function handle(state: ConvState, event: UserEvent, ctx: Context): Step_ 
               key: 'bot.sold',
               vars: { amount: r.lot.sale.amount.toLocaleString('en-IN'), hub: ctx.hubName ?? '' },
             },
+            { key: 'card.title', card: true },
           ],
           update: r.lot,
         }
