@@ -33,6 +33,18 @@ export class GraphClient implements Messenger {
     return { Authorization: `Bearer ${this.cfg.token}` }
   }
 
+  private async why(res: Response): Promise<string> {
+    try {
+      const j = (await res.json()) as { error?: { code?: number; message?: string } }
+      const e = j.error
+      if (e)
+        return `${res.status} code ${e.code ?? '?'}: ${String(e.message ?? '').replace(/\d{7,}/g, '••••')}`
+    } catch {
+      // not JSON: fall through to the bare status
+    }
+    return String(res.status)
+  }
+
   private async post(body: unknown): Promise<void> {
     const res = await this.fetchImpl(this.url(`${this.cfg.phoneNumberId}/messages`), {
       method: 'POST',
@@ -43,7 +55,7 @@ export class GraphClient implements Messenger {
         ...(body as object),
       }),
     })
-    if (!res.ok) throw new Error(`send failed: ${res.status}`)
+    if (!res.ok) throw new Error(`send failed: ${await this.why(res)}`)
   }
 
   text(to: string, body: string) {
@@ -73,10 +85,10 @@ export class GraphClient implements Messenger {
       this.url(`${mediaId}?phone_number_id=${this.cfg.phoneNumberId}`),
       { headers: this.auth() },
     )
-    if (!meta.ok) throw new Error(`media lookup failed: ${meta.status}`)
+    if (!meta.ok) throw new Error(`media lookup failed: ${await this.why(meta)}`)
     const info = (await meta.json()) as { url: string; mime_type: string }
     const file = await this.fetchImpl(info.url, { headers: this.auth() })
-    if (!file.ok) throw new Error(`media download failed: ${file.status}`)
+    if (!file.ok) throw new Error(`media download failed: ${await this.why(file)}`)
     return { bytes: await file.arrayBuffer(), mime: info.mime_type }
   }
 
@@ -89,7 +101,7 @@ export class GraphClient implements Messenger {
       headers: this.auth(),
       body: form,
     })
-    if (!res.ok) throw new Error(`media upload failed: ${res.status}`)
+    if (!res.ok) throw new Error(`media upload failed: ${await this.why(res)}`)
     return ((await res.json()) as { id: string }).id
   }
 }

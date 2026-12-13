@@ -1033,6 +1033,16 @@ var GraphClient = class {
   auth() {
     return { Authorization: `Bearer ${this.cfg.token}` };
   }
+  async why(res) {
+    try {
+      const j = await res.json();
+      const e = j.error;
+      if (e)
+        return `${res.status} code ${e.code ?? "?"}: ${String(e.message ?? "").replace(/\d{7,}/g, "\u2022\u2022\u2022\u2022")}`;
+    } catch {
+    }
+    return String(res.status);
+  }
   async post(body) {
     const res = await this.fetchImpl(this.url(`${this.cfg.phoneNumberId}/messages`), {
       method: "POST",
@@ -1043,7 +1053,7 @@ var GraphClient = class {
         ...body
       })
     });
-    if (!res.ok) throw new Error(`send failed: ${res.status}`);
+    if (!res.ok) throw new Error(`send failed: ${await this.why(res)}`);
   }
   text(to, body) {
     return this.post({ to, type: "text", text: { body: clip(body, 4096) } });
@@ -1070,10 +1080,10 @@ var GraphClient = class {
       this.url(`${mediaId}?phone_number_id=${this.cfg.phoneNumberId}`),
       { headers: this.auth() }
     );
-    if (!meta.ok) throw new Error(`media lookup failed: ${meta.status}`);
+    if (!meta.ok) throw new Error(`media lookup failed: ${await this.why(meta)}`);
     const info = await meta.json();
     const file = await this.fetchImpl(info.url, { headers: this.auth() });
-    if (!file.ok) throw new Error(`media download failed: ${file.status}`);
+    if (!file.ok) throw new Error(`media download failed: ${await this.why(file)}`);
     return { bytes: await file.arrayBuffer(), mime: info.mime_type };
   }
   async uploadMedia(bytes, mime) {
@@ -1085,7 +1095,7 @@ var GraphClient = class {
       headers: this.auth(),
       body: form
     });
-    if (!res.ok) throw new Error(`media upload failed: ${res.status}`);
+    if (!res.ok) throw new Error(`media upload failed: ${await this.why(res)}`);
     return (await res.json()).id;
   }
 };

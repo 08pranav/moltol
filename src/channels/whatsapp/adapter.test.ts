@@ -173,6 +173,17 @@ describe('graph client request shapes', () => {
     await expect(c.text('1', 'x')).rejects.toThrow('send failed: 401')
     await c.text('1', 'x').catch((e: Error) => expect(e.message).not.toContain('tok'))
   })
+
+  test("an error response carries Meta's code and reason, with long numbers masked", async () => {
+    const body = JSON.stringify({
+      error: { code: 131030, message: 'Recipient 919876543210 is not in the allowed list' },
+    })
+    const { c } = client([new Response(body, { status: 400 })])
+    const err = await c.text('1', 'x').catch((e: Error) => e)
+    expect((err as Error).message).toBe(
+      'send failed: 400 code 131030: Recipient •••• is not in the allowed list',
+    )
+  })
 })
 
 describe('stores', () => {
