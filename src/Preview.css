@@ -1,9 +1,9 @@
 .pv {
   display: grid;
-  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 380px) minmax(0, 380px) minmax(0, 1fr);
   gap: var(--s-6);
   align-items: start;
-  max-width: 1200px;
+  max-width: 1560px;
   margin: 0 auto;
   padding: var(--s-6) var(--s-5);
 }
@@ -16,9 +16,18 @@
 .pv__head h1 {
   margin: 0;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1360px) {
   .pv {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 380px));
+    justify-content: center;
+  }
+  .pv__right {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 860px) {
+  .pv {
+    grid-template-columns: minmax(0, 380px);
     justify-items: center;
   }
   .pv__right {

@@ -306,7 +306,15 @@ var hi = {
   "bids.now": "\u0905\u092D\u0940",
   "bids.none": "\u0905\u092D\u0940 \u0915\u094B\u0908 \u092C\u094B\u0932\u0940 \u0928\u0939\u0940\u0902\u0964",
   "card.terms": "\u092D\u0941\u0917\u0924\u093E\u0928",
-  "ui.sellBid": "\u20B9{amount} \u092A\u0930 \u092C\u0947\u091A\u0947\u0902"
+  "ui.sellBid": "\u20B9{amount} \u092A\u0930 \u092C\u0947\u091A\u0947\u0902",
+  "buyer.name": "\u092E\u094B\u0932\u0924\u094B\u0932 \u0905\u0932\u0930\u094D\u091F",
+  "buyer.mandi": "\u0906\u091C \u0915\u093E \u092E\u0902\u0921\u0940 \u092D\u093E\u0935 \u20B9{amount} \u092A\u094D\u0930\u0924\u093F \u0915\u094D\u0935\u093F\u0902\u091F\u0932\u0964 (demo data)",
+  "buyer.payAsk": "\u0906\u092A \u0915\u092C \u092D\u0941\u0917\u0924\u093E\u0928 \u0915\u0930\u0947\u0902\u0917\u0947?",
+  "buyer.creditAsk": "\u0915\u093F\u0924\u0928\u0947 \u0926\u093F\u0928 \u092E\u0947\u0902 \u092D\u0941\u0917\u0924\u093E\u0928 \u0915\u0930\u0947\u0902\u0917\u0947? \u0915\u093F\u0938\u093E\u0928 \u0915\u094B \u0909\u0927\u093E\u0930 \u0915\u093E \u091C\u094B\u0916\u093F\u092E \u0926\u093F\u0916\u093E\u092F\u093E \u091C\u093E\u090F\u0917\u093E\u0964",
+  "buyer.youBid": "\u092C\u094B\u0932\u0940 \u20B9{amount}, {terms}",
+  "buyer.lost": "\u092F\u0939 \u092E\u093E\u0932 \u0926\u0942\u0938\u0930\u0947 \u0916\u0930\u0940\u0926\u093E\u0930 \u0915\u094B \u092C\u093F\u0915\u093E\u0964",
+  "buyer.creditMore": "\u0909\u0927\u093E\u0930\u2026",
+  "buyer.log": "\u0916\u0930\u0940\u0926\u093E\u0930 \u0915\u0940 \u092C\u093E\u0924\u091A\u0940\u0924"
 };
 var en = {
   "chat.name": "Moltol",
@@ -406,7 +414,15 @@ var en = {
   "bids.now": "just now",
   "bids.none": "No bids yet.",
   "card.terms": "Payment",
-  "ui.sellBid": "Sell at \u20B9{amount}"
+  "ui.sellBid": "Sell at \u20B9{amount}",
+  "buyer.name": "Moltol alerts",
+  "buyer.mandi": "Mandi price today \u20B9{amount} per quintal. (demo data)",
+  "buyer.payAsk": "When will you pay?",
+  "buyer.creditAsk": "In how many days will you pay? The farmer sees a credit risk warning.",
+  "buyer.youBid": "Bid \u20B9{amount}, {terms}",
+  "buyer.lost": "This lot was sold to another buyer.",
+  "buyer.creditMore": "Credit\u2026",
+  "buyer.log": "Buyer conversation"
 };
 var strings = { hi, en };
 function t(lang, key, vars = {}) {
