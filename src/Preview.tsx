@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { BidTag, Button, Chip, MonoNumber, PhoneFrame, formatClock } from './ui'
-import { OnionLot } from './OnionLot'
+import { CropPhoto } from './channels/web/CropPhoto'
 import './Preview.css'
 
 type Lot = {
@@ -96,7 +96,7 @@ export default function Preview() {
             <div className="chat" lang="hi">
               <div className="bubble bubble--out">
                 <div className="bubble__photo">
-                  <OnionLot />
+                  <CropPhoto crop="onion" alt="Pile of red onions on a jute sack (sample image)" />
                 </div>
                 <p>20 क्विंटल</p>
                 <span className="bubble__time">10:02</span>

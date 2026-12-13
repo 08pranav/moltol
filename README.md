@@ -11,7 +11,8 @@ real phone numbers or people, and every rupee figure is demo data.
 
 - `src/engine`: bidding engine in plain TypeScript, no UI or network code
 - `src/channels/web`: the WhatsApp-style web chat, the public demo
-- `src/ui`, `src/i18n`, `src/data`: shared components, strings, sample data
+- `src/i18n`: typed Hindi and English string table (a test fails on any missing key)
+- `src/ui`, `src/data`: shared components, sample data
 - `api`: serverless functions for the real WhatsApp adapter (added later)
 
 ## Run
@@ -20,6 +21,8 @@ real phone numbers or people, and every rupee figure is demo data.
 npm install
 npm run dev
 ```
+
+Pages: `/chat` (farmer chat), `/preview` (chat and buyer board), `/styleguide`.
 
 Other scripts: `npm run build`, `npm test`, `npm run lint`, `npm run format`.
 

@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Crop, Lot } from '../../engine'
+import { t, type Lang, type MessageKey, type Vars } from '../../i18n'
+import { PhoneFrame } from '../../ui'
+import {
+  START,
+  handle,
+  intro,
+  type BotLine,
+  type ConvState,
+  type UserBody,
+  type UserEvent,
+} from './conversation'
+import { CropPhoto } from './CropPhoto'
+import { PHOTO_CHOICES, cropAltKey } from './intake'
+import { Ticks, type TickStatus } from './Ticks'
+import './chat.css'
+
+interface Message {
+  id: number
+  from: 'bot' | 'user'
+  at: number
+  bot?: BotLine
+  user?: UserBody
+  status?: TickStatus
+}
+
+interface Props {
+  lang: Lang
+  onLangChange: (lang: Lang) => void
+  /** Called once when the lot is created and opened */
+  onLotOpened?: (lot: Lot) => void
+  /** Multiplies every delay. 0 makes the bot answer at once (tests). */
+  pace?: number
+  /** Engine time in ms */
+  clock?: () => number
+}
+
+let tokenSeq = 0
+
+const LANG_OTHER: Record<Lang, Lang> = { hi: 'en', en: 'hi' }
+
+function cropName(lang: Lang, crop: Crop) {
+  return t(lang, `crop.${crop}` as MessageKey)
+}
+
+/** Turns a bot line into text. A `crop` value becomes the crop's name in the current language. */
+function botText(lang: Lang, line: BotLine) {
+  const vars: Vars = { ...line.vars }
+  if (typeof vars.crop === 'string') vars.crop = cropName(lang, vars.crop as Crop)
+  return t(lang, line.key, vars)
+}
+
+function clockTime(ms: number) {
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+export function ChatPhone({ lang, onLangChange, onLotOpened, pace = 1, clock = Date.now }: Props) {
+  const [messages, setMessages] = useState<Message[]>([])
+  const [conv, setConv] = useState<ConvState>(START)
+  const [typing, setTyping] = useState(false)
+  const [busy, setBusy] = useState(true)
+  const [draft, setDraft] = useState('')
+
+  const nextId = useRef(1)
+  const lotCount = useRef(1)
+  const runToken = useRef(0)
+  const timers = useRef<number[]>([])
+  const interacted = useRef(false)
+  const screen = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const convRef = useRef(conv)
+  const lotOpened = useRef(onLotOpened)
+  useEffect(() => {
+    convRef.current = conv
+    lotOpened.current = onLotOpened
+  })
+
+  const sleep = useCallback(
+    (ms: number) =>
+      new Promise<void>((resolve) => {
+        timers.current.push(window.setTimeout(resolve, ms * pace))
+      }),
+    [pace],
+  )
+
+  const push = useCallback((m: Omit<Message, 'id'>) => {
+    const id = nextId.current++
+    setMessages((all) => [...all, { ...m, id }])
+    return id
+  }, [])
+
+  const say = useCallback(
+    async (lines: BotLine[], token: number) => {
+      setBusy(true)
+      for (const line of lines) {
+        setTyping(true)
+        await sleep(500 + Math.min(line.key.length * 14, 700))
+        if (token !== runToken.current) return
+        setTyping(false)
+        push({ from: 'bot', at: clock(), bot: line })
+        await sleep(220)
+        if (token !== runToken.current) return
+      }
+      setBusy(false)
+    },
+    [clock, push, sleep],
+  )
+
+  // greet once on mount; the parent remounts with a new key to start over
+  useEffect(() => {
+    const token = ++tokenSeq
+    runToken.current = token
+    const pending = timers.current
+    void sleep(350).then(() => {
+      if (token === runToken.current) void say(intro(), token)
+    })
+    return () => {
+      runToken.current = 0
+      pending.forEach(window.clearTimeout)
+    }
+  }, [say, sleep])
+
+  const showReplies = !busy && !typing
+
+  // keep the newest message in view, also when the reply buttons change the log's height
+  useEffect(() => {
+    const el = log.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [messages, typing, showReplies, conv.step])
+
+  // after the bot finishes, put the keyboard where the next answer goes
+  useEffect(() => {
+    if (busy || !interacted.current) return
+    const target = screen.current?.querySelector<HTMLElement>('[data-autofocus]') ?? input.current
+    target?.focus()
+  }, [busy])
+
+  const act = useCallback(
+    (event: UserEvent) => {
+      if (busy) return
+      interacted.current = true
+      const token = runToken.current
+      const now = clock()
+      const step = handle(convRef.current, event, { now, lotId: `lot-${lotCount.current}` })
+      const id = push({ from: 'user', at: now, user: step.user, status: 'sent' })
+      setConv(step.state)
+      setDraft('')
+      setBusy(true)
+
+      const mark = (status: TickStatus) =>
+        setMessages((all) => all.map((m) => (m.id === id ? { ...m, status } : m)))
+      void sleep(300).then(() => token === runToken.current && mark('delivered'))
+      void sleep(800).then(() => token === runToken.current && mark('read'))
+
+      if (step.lot) {
+        lotCount.current += 1
+        lotOpened.current?.(step.lot)
+      }
+      void sleep(900).then(() => token === runToken.current && void say(step.bot, token))
+    },
+    [busy, clock, push, say, sleep],
+  )
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (draft.trim() === '') return
+    act({ type: 'text', text: draft })
+  }
+
+  const status = typing ? t(lang, 'chat.typing') : t(lang, 'chat.online')
+
+  return (
+    <PhoneFrame bare className="phone--chat">
+      <div className="wa" lang={lang} ref={screen}>
+        <header className="wa__head">
+          <span className="wa__avatar" aria-hidden="true">
+            M
+          </span>
+          <div className="wa__who">
+            <strong>{t(lang, 'chat.name')}</strong>
+            <span className="wa__status" aria-live="off">
+              {status}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="wa__lang"
+            onClick={() => onLangChange(LANG_OTHER[lang])}
+            aria-label={t(lang, 'ui.switchLangLabel')}
+          >
+            <span lang={LANG_OTHER[lang]}>{t(lang, 'ui.switchLang')}</span>
+          </button>
+        </header>
+
+        <div
+          className="wa__log"
+          ref={log}
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label={t(lang, 'chat.log')}
+          tabIndex={0}
+        >
+          <div className="wa__day">
+            <span>{t(lang, 'chat.today')}</span>
+          </div>
+          {messages.map((m) => (
+            <div key={m.id} className={`wa__msg wa__msg--${m.from}`}>
+              {m.bot && <p className="wa__text">{botText(lang, m.bot)}</p>}
+              {m.user?.kind === 'typed' && <p className="wa__text">{m.user.text}</p>}
+              {m.user?.kind === 'quick' && <p className="wa__text">{t(lang, m.user.key)}</p>}
+              {m.user?.kind === 'photo' && (
+                <div className="wa__photo">
+                  <CropPhoto crop={m.user.crop} alt={t(lang, cropAltKey(m.user.crop))} />
+                </div>
+              )}
+              <span className="wa__meta">
+                {clockTime(m.at)}
+                {m.from === 'user' && m.status && <Ticks status={m.status} lang={lang} />}
+              </span>
+            </div>
+          ))}
+          {typing && (
+            <div className="wa__msg wa__msg--bot wa__msg--typing">
+              <span className="wa__dots" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="wa-sr">{t(lang, 'chat.typing')}</span>
+            </div>
+          )}
+        </div>
+
+        {showReplies && conv.step === 'photo' && (
+          <div className="wa__replies" role="group" aria-label={t(lang, 'ui.photoChoices')}>
+            {PHOTO_CHOICES.map((crop, i) => (
+              <button
+                key={crop}
+                type="button"
+                className="wa__reply wa__reply--photo"
+                data-autofocus={i === 0 ? '' : undefined}
+                onClick={() => act({ type: 'photo', crop })}
+                aria-label={t(lang, 'ui.sendPhoto', { crop: cropName(lang, crop) })}
+              >
+                <span className="wa__thumb" aria-hidden="true">
+                  <CropPhoto crop={crop} alt="" />
+                </span>
+                {cropName(lang, crop)}
+              </button>
+            ))}
+          </div>
+        )}
+        {showReplies && conv.step === 'confirm' && (
+          <div className="wa__replies" role="group" aria-label={t(lang, 'ui.quickReplies')}>
+            <button
+              type="button"
+              className="wa__reply"
+              data-autofocus
+              onClick={() => act({ type: 'quick', id: 'yes' })}
+            >
+              {t(lang, 'ui.yes')}
+            </button>
+            <button
+              type="button"
+              className="wa__reply"
+              onClick={() => act({ type: 'quick', id: 'wait' })}
+            >
+              {t(lang, 'ui.wait')}
+            </button>
+          </div>
+        )}
+
+        <form className="wa__composer" onSubmit={submit}>
+          <input
+            ref={input}
+            className="wa__input"
+            type="text"
+            lang={lang}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={t(lang, 'ui.placeholder')}
+            aria-label={t(lang, 'ui.placeholder')}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="wa__send"
+            aria-label={t(lang, 'ui.send')}
+            disabled={busy}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 20.5 21 12 3 3.5v6.6l11 1.9-11 1.9z" fill="currentColor" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    </PhoneFrame>
+  )
+}
