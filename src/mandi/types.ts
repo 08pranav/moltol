@@ -1,6 +1,6 @@
 export type Role = 'farmer' | 'spoke' | 'hub' | 'buyer'
 export type Grade = 'A' | 'B' | 'C'
-export type Terms = 'today' | 'week' | 'credit'
+export type Terms = { kind: 'today' } | { kind: 'weighin' } | { kind: 'days'; n: number }
 /** Where the produce physically is */
 export type Stage = 'farm' | 'spoke' | 'hub' | 'buyer'
 
@@ -40,11 +40,28 @@ export const STAGE_LABEL: Record<Stage, string> = {
   buyer: 'Buyer',
 }
 
-export const TERMS_LABEL: Record<Terms, string> = {
-  today: 'Pays today',
-  week: 'Pays within 7 days',
-  credit: 'Pays on credit',
+export const DEFAULT_TERMS: Terms = { kind: 'weighin' }
+
+export const TERM_CHOICES: Terms[] = [
+  { kind: 'today' },
+  { kind: 'weighin' },
+  { kind: 'days', n: 3 },
+  { kind: 'days', n: 7 },
+  { kind: 'days', n: 14 },
+  { kind: 'days', n: 30 },
+]
+
+export const termsKey = (t: Terms): string => (t.kind === 'days' ? `days-${t.n}` : t.kind)
+
+export function termsLabel(t: Terms): string {
+  if (t.kind === 'today') return 'Pays today'
+  if (t.kind === 'weighin') return 'Pays at weigh-in'
+  if (t.n >= 14 && t.n % 7 === 0) return `Pays in ${t.n / 7} weeks`
+  return `Pays in ${t.n} days`
 }
+
+/** Anything paid later than a week is credit: shown, but flagged and never the default. */
+export const isRisky = (t: Terms): boolean => t.kind === 'days' && t.n > 7
 
 export const ROLE_LABEL: Record<Role, string> = {
   farmer: 'Farmer',

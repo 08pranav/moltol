@@ -60,7 +60,6 @@ export function Login() {
         <a href="/demo" onClick={(e) => (e.preventDefault(), go('/demo'))}>
           Watch all four roles side by side
         </a>
-        <a href="/chat">Farmer WhatsApp alerts demo</a>
       </p>
     </main>
   )
