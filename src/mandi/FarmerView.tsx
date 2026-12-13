@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMandi } from './MandiProvider'
 import { ago, rupees, sortedBids, topBid, wonBid } from './store'
 import { Empty, GradeChip, Stat, Tabs, TermsChip, Tracker, VsMandi } from './parts'
-import { HUBS, MANDI_PRICE, SPOKES, isRisky, termsLabel, type Bid, type Lot } from './types'
+import { HUBS, MANDI_PRICE, SPOKES, type Lot } from './types'
 
 type Tab = 'lots' | 'bids'
 
@@ -100,11 +100,6 @@ function Bids({ lot }: { lot: Lot }) {
   const { dispatch, now } = useMandi()
   const bids = sortedBids(lot)
   const won = wonBid(lot)
-  const [asking, setAsking] = useState<string | null>(null)
-  const accept = (b: Bid) => {
-    dispatch({ type: 'accept', lotId: lot.id, bidId: b.id })
-    setAsking(null)
-  }
   return (
     <section>
       <p className="md-eyebrow">
@@ -117,7 +112,6 @@ function Bids({ lot }: { lot: Lot }) {
             <span className="md-bid__rank">{String(i + 1).padStart(2, '0')}</span>
             <div className="md-bid__body">
               <strong>{b.buyer}</strong>
-              {i === 0 && !won && <span className="md-chip md-chip--top">Highest</span>}
               <span className="md-meta">{ago(b.at, now)}</span>
               <TermsChip terms={b.terms} />
               <VsMandi crop={lot.crop} price={b.price} />
@@ -128,43 +122,27 @@ function Bids({ lot }: { lot: Lot }) {
               {won ? (
                 won.id === b.id && <span className="md-chip md-chip--ok">Accepted</span>
               ) : (
-                <button type="button" className="md-btn md-btn--sm" onClick={() => setAsking(b.id)}>
+                <button
+                  type="button"
+                  className="md-btn md-btn--sm"
+                  onClick={() => dispatch({ type: 'accept', lotId: lot.id, bidId: b.id })}
+                >
                   Accept
                 </button>
               )}
             </div>
-            {asking === b.id && !won && (
-              <div className={`md-confirm ${isRisky(b.terms) ? 'md-confirm--risky' : ''}`}>
-                <p>
-                  Sell {lot.qtl.toLocaleString('en-IN')} q to <strong>{b.buyer}</strong> for{' '}
-                  <strong>{rupees(b.price * lot.qtl)}</strong>. {termsLabel(b.terms)}.
-                </p>
-                {isRisky(b.terms) && (
-                  <p>
-                    <strong>Risk:</strong> you are paid {b.terms.kind === 'days' ? b.terms.n : 0}{' '}
-                    days after delivery and carry the risk of late or no payment.
-                  </p>
-                )}
-                <div className="md-confirm__actions">
-                  <button type="button" className="md-btn md-btn--sm" onClick={() => accept(b)}>
-                    Confirm sale
-                  </button>
-                  <button
-                    type="button"
-                    className="md-btn md-btn--sm md-btn--ghost"
-                    onClick={() => setAsking(null)}
-                  >
-                    Back
-                  </button>
-                </div>
-              </div>
-            )}
           </li>
         ))}
       </ul>
       {won && (
         <p className="md-banner md-banner--ok">
-          Accepted. The hub will release the lot to {won.buyer};{termsLabel(won.terms)}.
+          Accepted. The hub will release the lot to {won.buyer}; payment{' '}
+          {won.terms === 'today'
+            ? 'is due today'
+            : won.terms === 'week'
+              ? 'follows within 7 days'
+              : 'is on credit'}
+          .
         </p>
       )}
     </section>

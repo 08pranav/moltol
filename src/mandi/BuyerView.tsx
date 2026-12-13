@@ -2,16 +2,7 @@ import { useState } from 'react'
 import { useMandi } from './MandiProvider'
 import { ago, openForBids, rupees, topBid, wonBid } from './store'
 import { Empty, GradeChip, Stat, Tabs, TermsChip, VsMandi } from './parts'
-import {
-  DEFAULT_TERMS,
-  MANDI_PRICE,
-  TERM_CHOICES,
-  isRisky,
-  termsKey,
-  termsLabel,
-  type Lot,
-  type Terms,
-} from './types'
+import { MANDI_PRICE, TERMS_LABEL, type Lot, type Terms } from './types'
 
 export const BUYER = 'Pune Fresh Traders'
 
@@ -22,7 +13,7 @@ function BidBox({ lot }: { lot: Lot }) {
   const [price, setPrice] = useState(
     String(mine?.price ?? (top ? top.price + 10 : (MANDI_PRICE[lot.crop] ?? 1800))),
   )
-  const [terms, setTerms] = useState<Terms>(mine?.terms ?? DEFAULT_TERMS)
+  const [terms, setTerms] = useState<Terms>(mine?.terms ?? 'today')
   const n = Number(price)
   return (
     <div className="md-form">
@@ -37,24 +28,15 @@ function BidBox({ lot }: { lot: Lot }) {
         </label>
         <label>
           Payment
-          <select
-            value={termsKey(terms)}
-            onChange={(e) =>
-              setTerms(TERM_CHOICES.find((t) => termsKey(t) === e.target.value) ?? DEFAULT_TERMS)
-            }
-          >
-            {TERM_CHOICES.map((t) => (
-              <option key={termsKey(t)} value={termsKey(t)}>
-                {isRisky(t) ? '⚠ ' : ''}
-                {termsLabel(t)}
+          <select value={terms} onChange={(e) => setTerms(e.target.value as Terms)}>
+            {(Object.keys(TERMS_LABEL) as Terms[]).map((t) => (
+              <option key={t} value={t}>
+                {TERMS_LABEL[t]}
               </option>
             ))}
           </select>
         </label>
       </div>
-      {isRisky(terms) && (
-        <p className="md-banner md-banner--warn">Credit terms are shown to the farmer as a risk.</p>
-      )}
       <p className="md-meta">Total {n > 0 ? rupees(n * lot.qtl) : '—'}</p>
       <button
         type="button"

@@ -134,18 +134,18 @@
 }
 .md-chip--grade-A,
 .md-chip--ok,
-.md-chip--now {
+.md-chip--today {
   background: #d6efe2;
   color: #0e4d32;
 }
 .md-chip--grade-B,
-.md-chip--later,
+.md-chip--week,
 .md-chip--pending {
   background: var(--mustard-tint);
   color: #6b4a00;
 }
 .md-chip--grade-C,
-.md-chip--risky {
+.md-chip--credit {
   background: #f6d9d6;
   color: #7a1b15;
 }
@@ -521,30 +521,4 @@
 }
 .md-demo__row {
   grid-template-columns: repeat(4, minmax(16rem, 1fr));
-}
-
-.md-chip--top {
-  background: var(--onion);
-  color: #fff;
-}
-.md-confirm {
-  display: grid;
-  gap: var(--s-2);
-  grid-column: 1 / -1;
-  padding: var(--s-3);
-  border-radius: var(--radius-sm);
-  background: var(--mustard-tint);
-}
-.md-confirm--risky {
-  background: #f6d9d6;
-}
-.md-confirm__actions {
-  display: flex;
-  gap: var(--s-2);
-}
-.md-btn--ghost {
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-  box-shadow: none;
 }

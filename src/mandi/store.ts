@@ -33,9 +33,9 @@ export function seed(now: number): MandiState {
       grade: 'A',
       verified: false,
       bids: [
-        bid('B1', 'Vashi Agro Traders', 1980, { kind: 'today' }, 12),
-        bid('B2', 'Surat Mandi Co', 1940, { kind: 'days', n: 7 }, 28),
-        bid('B3', 'Indore Fresh Mart', 1900, { kind: 'days', n: 30 }, 41),
+        bid('B1', 'Vashi Agro Traders', 1980, 'today', 12),
+        bid('B2', 'Surat Mandi Co', 1940, 'week', 28),
+        bid('B3', 'Indore Fresh Mart', 1900, 'credit', 41),
       ],
       won: null,
       listedAt: now - 180 * MIN,
@@ -63,8 +63,8 @@ export function seed(now: number): MandiState {
       grade: 'B',
       verified: true,
       bids: [
-        bid('B4', 'Vashi Agro Traders', 1860, { kind: 'weighin' }, 90),
-        bid('B5', 'Surat Mandi Co', 1820, { kind: 'days', n: 14 }, 120),
+        bid('B4', 'Vashi Agro Traders', 1860, 'today', 90),
+        bid('B5', 'Surat Mandi Co', 1820, 'week', 120),
       ],
       won: null,
       listedAt: now - 1440 * MIN,

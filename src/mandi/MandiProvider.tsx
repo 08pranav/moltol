@@ -11,7 +11,7 @@ import {
 import { reduce, seed, type Action } from './store'
 import type { MandiState } from './types'
 
-const KEY = 'moltol.mandi.v3'
+const KEY = 'moltol.mandi.v2'
 
 function load(): MandiState {
   try {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { STAGES, STAGE_LABEL, isRisky, termsLabel, type Lot, type Terms } from './types'
+import { STAGES, STAGE_LABEL, TERMS_LABEL, type Lot, type Terms } from './types'
 import { rupees } from './store'
 import { MANDI_PRICE } from './types'
 
@@ -29,13 +29,7 @@ export function GradeChip({ grade }: { grade: Lot['grade'] }) {
 }
 
 export function TermsChip({ terms }: { terms: Terms }) {
-  const tone = isRisky(terms) ? 'risky' : terms.kind === 'days' ? 'later' : 'now'
-  return (
-    <span className={`md-chip md-chip--${tone}`}>
-      {isRisky(terms) && '⚠ '}
-      {termsLabel(terms)}
-    </span>
-  )
+  return <span className={`md-chip md-chip--${terms}`}>{TERMS_LABEL[terms]}</span>
 }
 
 /** Offer against the same-day mandi reference, in rupees per q and percent. */
